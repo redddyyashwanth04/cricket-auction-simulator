@@ -8,3 +8,4 @@ apps/realtime/data/rooms.json
 apps/realtime/data/rooms.json.tmp
 coverage/
 playwright-report/
+*.git.scaffold-backup/
