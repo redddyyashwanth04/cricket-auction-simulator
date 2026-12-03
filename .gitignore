@@ -3,6 +3,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!apps/web/.env.production
 *.tsbuildinfo
 apps/realtime/data/rooms.json
 apps/realtime/data/rooms.json.tmp
