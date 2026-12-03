@@ -29,14 +29,39 @@ await app.register(cors, {
   credentials: true,
 });
 
-app.get("/health", async () => ({
+app.get("/", async () => ({
   ok: true,
   service: "auction-realtime",
-  timestamp: Date.now(),
+  socketPath: "/socket.io",
+  health: "/health",
 }));
+
+app.head("/", async (_request, reply) => reply.code(200).send());
 
 const engine = new AuctionEngine();
 const repository = createRoomRepository(dataFile);
+
+app.get("/health", async (_request, reply) => {
+  try {
+    await repository.healthCheck();
+    return {
+      ok: true,
+      service: "auction-realtime",
+      persistence: repository.mode,
+      database: repository.mode === "postgres" ? "connected" : "local",
+      timestamp: Date.now(),
+    };
+  } catch (error) {
+    app.log.error({ error }, "Database health check failed");
+    return reply.code(503).send({
+      ok: false,
+      service: "auction-realtime",
+      persistence: repository.mode,
+      database: "unavailable",
+      timestamp: Date.now(),
+    });
+  }
+});
 
 async function loadRooms() {
   try {

@@ -1,6 +1,7 @@
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync } from "node:fs";
 import path from "node:path";
-import { lt } from "drizzle-orm";
+import { fileURLToPath } from "node:url";
+import { lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { StoredRoom } from "./engine.js";
@@ -10,7 +11,44 @@ export type RoomRepository = {
   mode: "postgres" | "json";
   loadAll(): Promise<StoredRoom[]>;
   save(room: StoredRoom): Promise<void>;
+  healthCheck(): Promise<void>;
 };
+
+const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
+
+function postgresConnectionOptions(databaseUrl: string) {
+  const parsed = new URL(databaseUrl);
+  const requiresSsl =
+    parsed.searchParams.has("sslmode") ||
+    (!parsed.hostname.includes("localhost") &&
+      parsed.hostname !== "127.0.0.1");
+
+  if (!requiresSsl) {
+    return { connectionString: databaseUrl };
+  }
+
+  const certificatePath =
+    process.env.DATABASE_CA_CERT_PATH ??
+    path.join(moduleDirectory, "..", "certs", "prod-ca-2021.crt");
+  const certificate =
+    process.env.DATABASE_CA_CERT?.replaceAll("\\n", "\n") ??
+    readFileSync(certificatePath, "utf8");
+
+  if (!certificate.includes("BEGIN CERTIFICATE")) {
+    throw new Error(
+      `Supabase CA certificate is missing or invalid at ${certificatePath}`,
+    );
+  }
+
+  parsed.searchParams.delete("sslmode");
+  return {
+    connectionString: parsed.toString(),
+    ssl: {
+      ca: certificate,
+      rejectUnauthorized: true,
+    },
+  };
+}
 
 export function storedRoom(
   room: StoredRoom & {
@@ -55,6 +93,10 @@ class JsonRoomRepository implements RoomRepository {
     });
     await this.writeQueue;
   }
+
+  async healthCheck(): Promise<void> {
+    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+  }
 }
 
 class PostgresRoomRepository implements RoomRepository {
@@ -64,7 +106,7 @@ class PostgresRoomRepository implements RoomRepository {
 
   constructor(databaseUrl: string) {
     this.pool = new Pool({
-      connectionString: databaseUrl,
+      ...postgresConnectionOptions(databaseUrl),
       max: 10,
       idleTimeoutMillis: 15_000,
     });
@@ -93,6 +135,10 @@ class PostgresRoomRepository implements RoomRepository {
           updatedAt: new Date(),
         },
       });
+  }
+
+  async healthCheck(): Promise<void> {
+    await this.db.execute(sql`select 1`);
   }
 
   async cleanStaleRooms(days = 30) {

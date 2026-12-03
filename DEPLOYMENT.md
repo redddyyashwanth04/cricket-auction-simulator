@@ -57,6 +57,20 @@ postgresql://postgres.PROJECT:YOUR_PASSWORD@HOST:5432/postgres?sslmode=require
 This value is the production `DATABASE_URL`. Never place it in a
 `NEXT_PUBLIC_` environment variable.
 
+10. In **Database → Settings → SSL Configuration**, download
+    `prod-ca-2021.crt`.
+11. Save it as:
+
+```text
+apps/realtime/certs/prod-ca-2021.crt
+```
+
+12. Commit and push the certificate. It is a public CA certificate and does not
+    contain your database password.
+
+The backend verifies Supabase's certificate chain and hostname. It deliberately
+refuses to disable TLS certificate validation.
+
 ## 3. Deploy the realtime server on Render
 
 1. Sign in at [Render](https://render.com).
@@ -85,9 +99,14 @@ It should return JSON containing:
 ```json
 {
   "ok": true,
-  "service": "auction-realtime"
+  "service": "auction-realtime",
+  "persistence": "postgres",
+  "database": "connected"
 }
 ```
+
+If this endpoint returns HTTP 503, the service is running but PostgreSQL is not
+reachable. Check `DATABASE_URL` and the downloaded CA certificate.
 
 Copy the Render service URL. It will be needed by Vercel.
 
@@ -148,6 +167,9 @@ Use two browsers or one normal and one incognito window:
 9. Bid from a rival franchise.
 10. Confirm that both co-managers can bid again.
 11. Refresh the website and verify that the room remains available.
+
+The deployed `/health` endpoint must return HTTP 200 with
+`"database":"connected"` before the game is shared with players.
 
 ## Free-tier limitations
 
