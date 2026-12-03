@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: cricket-auction-realtime
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run start -w @auction/realtime
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.15.0
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false

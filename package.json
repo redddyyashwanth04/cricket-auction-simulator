@@ -13,8 +13,17 @@
     "test": "npm run test -w @auction/game-core",
     "db:migrate": "npm run db:migrate -w @auction/realtime"
   },
+  "dependencies": {
+    "ws": "8.23.1"
+  },
   "devDependencies": {
     "concurrently": "^9.2.1",
     "playwright-core": "^1.65.1"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "$ws"
+    },
+    "ws": "$ws"
   }
 }
