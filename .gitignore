@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+apps/realtime/data/rooms.json
+apps/realtime/data/rooms.json.tmp
+coverage/
+playwright-report/

@@ -1,0 +1,20 @@
+{
+  "name": "cricket-auction-pro",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n WEB,GAME -c cyan,yellow \"npm run dev -w @auction/web\" \"npm run dev -w @auction/realtime\"",
+    "build": "npm run build -w @auction/web && npm run build -w @auction/realtime",
+    "lint": "npm run lint -w @auction/web && npm run lint -w @auction/realtime",
+    "test": "npm run test -w @auction/game-core",
+    "db:migrate": "npm run db:migrate -w @auction/realtime"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "playwright-core": "^1.65.1"
+  }
+}
