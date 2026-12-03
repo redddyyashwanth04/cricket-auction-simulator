@@ -33,6 +33,7 @@ import type {
   CurrentPool,
   Player,
   PublicRoom,
+  SoldCelebration,
   Team,
   TeamResult,
   ViewerState,
@@ -40,7 +41,7 @@ import type {
 import type { LeagueSummary } from "@/lib/types";
 import { BrandMark } from "./brand-mark";
 import { PlayerPortrait } from "./player-portrait";
-import { SoldCelebration } from "./sold-celebration";
+import { SoldCelebration as SoldCelebrationOverlay } from "./sold-celebration";
 
 type Tab = "floor" | "pool" | "squads" | "feed";
 
@@ -50,6 +51,7 @@ const roleShort: Record<Player["role"], string> = {
   "All-rounder": "AR",
   "WK-Batter": "WK",
 };
+const SALE_REVEAL_MS = 3200;
 
 function useClock(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -70,21 +72,37 @@ function formatMoney(value: number) {
 
 function nextBidValue(room: PublicRoom) {
   if (!room.leaderTeamId) return room.currentBid;
-  const increment =
-    room.currentBid < 1
-      ? 0.05
-      : room.currentBid < 2
-        ? 0.1
-        : room.currentBid < 5
-          ? 0.2
-          : 0.25;
+  const increment = room.currentBid < 5 ? 0.25 : 0.5;
   return Math.round((room.currentBid + increment) * 100) / 100;
 }
 
-function canTeamBid(room: PublicRoom, team: Team, nextBid: number) {
+function canTeamBid(
+  room: PublicRoom,
+  team: Team,
+  nextBid: number,
+  league: LeagueSummary,
+) {
   if (room.status !== "live" || room.paused || !room.currentPlayer) return false;
   if (team.id === room.leaderTeamId) return false;
-  if (nextBid > team.purse) return false;
+  if (nextBid > (team.maximumBid ?? team.purse)) return false;
+  if (team.squad.length >= league.rules.maxSquad) return false;
+  const currentPlayer = room.currentPlayer;
+  if (!currentPlayer) return false;
+  if (
+    !league.homeFlags.includes(currentPlayer.c) &&
+    team.squad.filter((player) => !league.homeFlags.includes(player.c)).length >=
+      league.rules.maxForeign
+  ) {
+    return false;
+  }
+  if (
+    team.squad.length + 1 >= league.rules.maxSquad &&
+    team.squad.filter((player) => !player.capped).length +
+      (currentPlayer.capped ? 0 : 1) <
+      league.rules.minUncapped
+  ) {
+    return false;
+  }
   if (
     room.settings.auctionStyle === "duel" &&
     !room.activeTeamIds.includes(team.id) &&
@@ -100,6 +118,7 @@ export function RoomExperience({
   viewer,
   league,
   managerName,
+  announcedSale,
   connected,
   loading,
   onLeave,
@@ -108,7 +127,6 @@ export function RoomExperience({
   onBid,
   onPass,
   onPause,
-  onForceSettle,
   onEnd,
   onUpdateSettings,
 }: {
@@ -116,6 +134,7 @@ export function RoomExperience({
   viewer: ViewerState;
   league: LeagueSummary;
   managerName: string;
+  announcedSale: SoldCelebration | null;
   connected: boolean;
   loading: boolean;
   onLeave: () => void;
@@ -124,7 +143,6 @@ export function RoomExperience({
   onBid: () => Promise<void>;
   onPass: () => Promise<void>;
   onPause: () => Promise<void>;
-  onForceSettle: () => Promise<void>;
   onEnd: () => Promise<void>;
   onUpdateSettings: (settings: {
     timerSeconds?: number;
@@ -149,10 +167,13 @@ export function RoomExperience({
     room.endsAt && room.status === "live"
       ? Math.max(0, Math.ceil((room.endsAt - now) / 1000))
       : 0;
-  const saleVisible =
+  const fallbackSale =
     room.status === "live" &&
     room.soldCelebration &&
-    now - room.soldCelebration.soldAt < 2400;
+    now - room.soldCelebration.soldAt < SALE_REVEAL_MS
+      ? room.soldCelebration
+      : null;
+  const activeSale = announcedSale ?? fallbackSale;
   const recentBids = room.events
     .filter((event) => /raised the bid to/i.test(event.message))
     .slice(-5)
@@ -271,6 +292,7 @@ export function RoomExperience({
                     <TeamRailCard
                       key={team.id}
                       team={team}
+                      league={league}
                       leading={team.id === room.leaderTeamId}
                       inRing={room.activeTeamIds.includes(team.id)}
                       passed={room.droppedTeamIds.includes(team.id)}
@@ -436,8 +458,8 @@ export function RoomExperience({
         </div>
       )}
 
-      {saleVisible && room.soldCelebration && (
-        <SoldCelebration sale={room.soldCelebration} />
+      {activeSale && (
+        <SoldCelebrationOverlay sale={activeSale} />
       )}
 
       {room.status === "live" &&
@@ -462,10 +484,6 @@ export function RoomExperience({
           onStyleChange={setSettingsStyle}
           onClose={() => setAdminOpen(false)}
           onPause={onPause}
-          onForceSettle={async () => {
-            await onForceSettle();
-            setAdminOpen(false);
-          }}
           onEnd={async () => {
             await onEnd();
             setAdminOpen(false);
@@ -864,12 +882,22 @@ function AuctionFloor({
     100,
     Math.max(0, (timeLeft / room.settings.timerSeconds) * 100),
   );
-  const canBid = Boolean(myTeam && canTeamBid(room, myTeam, nextBid));
+  const canBid = Boolean(
+    myTeam && canTeamBid(room, myTeam, nextBid, league),
+  );
   const leading = Boolean(myTeam) && room.leaderTeamId === myTeam?.id;
   const teammateLeading =
     leading &&
     Boolean(room.lastBidClientId) &&
     room.lastBidClientId !== viewer.clientId;
+  const myForeign = myTeam
+    ? myTeam.squad.filter(
+        (candidate) => !league.homeFlags.includes(candidate.c),
+      ).length
+    : 0;
+  const myUncapped = myTeam
+    ? myTeam.squad.filter((candidate) => !candidate.capped).length
+    : 0;
   const previousTeam = player?.team
     ? league.franchises.find((franchise) => franchise.id === player.team)
     : null;
@@ -1028,32 +1056,41 @@ function AuctionFloor({
           <span className="bid-lock-price">₹{formatMoney(room.currentBid)} Cr</span>
         </div>
       ) : (
-        <div className="bid-actions">
-          <button
-            className="bid-button raise"
-            onClick={onBid}
-            disabled={!canBid || loading}
-          >
-            <span className="bid-hand">
-              <Hand size={25} />
-            </span>
-            <span>
-              <small>RAISE PADDLE</small>
-              <strong>BID ₹{formatMoney(nextBid)} CR</strong>
-            </span>
-            <BadgeIndianRupee size={22} />
-          </button>
-          <button
-            className="bid-button pass"
-            onClick={onPass}
-            disabled={!myTeam || loading || room.paused}
-          >
-            <HandCoins size={22} />
-            <span>
-              <small>STEP AWAY</small>
-              <strong>PASS</strong>
-            </span>
-          </button>
+        <div>
+          <div className="bid-actions">
+            <button
+              className="bid-button raise"
+              onClick={onBid}
+              disabled={!canBid || loading}
+            >
+              <span className="bid-hand">
+                <Hand size={25} />
+              </span>
+              <span>
+                <small>RAISE PADDLE</small>
+                <strong>BID ₹{formatMoney(nextBid)} CR</strong>
+              </span>
+              <BadgeIndianRupee size={22} />
+            </button>
+            <button
+              className="bid-button pass"
+              onClick={onPass}
+              disabled={!myTeam || loading || room.paused}
+            >
+              <HandCoins size={22} />
+              <span>
+                <small>STEP AWAY</small>
+                <strong>PASS</strong>
+              </span>
+            </button>
+          </div>
+          <div className="bid-increment-rule">
+            <span>UP TO ₹5 CR</span>
+            <strong>+₹0.25 CR</strong>
+            <i />
+            <span>ABOVE ₹5 CR</span>
+            <strong>+₹0.50 CR</strong>
+          </div>
         </div>
       )}
 
@@ -1067,7 +1104,18 @@ function AuctionFloor({
             <Users size={14} /> {myTeam.squad.length} squad
           </span>
           <span>
-            <CircleDollarSign size={14} /> ₹{formatMoney(myTeam.purse)} Cr
+            <CircleDollarSign size={14} /> ₹{formatMoney(myTeam.purse)} Cr left
+          </span>
+          <span>
+            <Zap size={14} /> Max bid ₹{formatMoney(myTeam.maximumBid)} Cr
+          </span>
+          <span>
+            <span className="mini-rule-stat">✈</span> {myForeign}/
+            {league.rules.maxForeign}
+          </span>
+          <span>
+            <span className="mini-rule-stat">U</span> {myUncapped}/
+            {league.rules.minUncapped}
           </span>
           <span>
             <Zap size={14} />{" "}
@@ -1083,18 +1131,24 @@ function AuctionFloor({
 
 function TeamRailCard({
   team,
+  league,
   leading,
   inRing,
   passed,
   mine,
 }: {
   team: Team;
+  league: LeagueSummary;
   leading: boolean;
   inRing: boolean;
   passed: boolean;
   mine: boolean;
   previousLeader: string | null;
 }) {
+  const foreign = team.squad.filter(
+    (player) => !league.homeFlags.includes(player.c),
+  ).length;
+  const uncapped = team.squad.filter((player) => !player.capped).length;
   return (
     <article
       className={`team-rail-card${leading ? " leading" : ""}${mine ? " mine" : ""}${passed ? " passed" : ""}`}
@@ -1112,8 +1166,13 @@ function TeamRailCard({
           {team.isBot && <Bot size={12} />}
         </strong>
         <span>
-          ₹{formatMoney(team.purse)} Cr · {team.squad.length} players
+          ₹{formatMoney(team.purse)} Cr left · {team.squad.length}/
+          {league.rules.maxSquad}
         </span>
+        <small>
+          {foreign}/{league.rules.maxForeign} ✈ · {uncapped}/
+          {league.rules.minUncapped} U
+        </small>
       </div>
       <div
         className={`team-state ${leading ? "leading" : inRing ? "ring" : passed ? "passed" : ""}`}
@@ -1362,6 +1421,7 @@ function Results({
     results[0]?.teamId ?? null,
   );
   const winners = results.filter((result) => result.jointWinner);
+  const noEligibleWinner = winners.length === 0;
 
   return (
     <div className="results-page">
@@ -1374,10 +1434,17 @@ function Results({
           <LockKeyhole size={14} />
           HIDDEN POINTS REVEALED
         </div>
-        <h1>{winners.length > 1 ? "Joint champions" : "Auction champion"}</h1>
+        <h1>
+          {noEligibleWinner
+            ? "No eligible champion"
+            : winners.length > 1
+              ? "Joint champions"
+              : "Auction champion"}
+        </h1>
         <p>
-          {winners.map((winner) => winner.teamName).join(" & ")} finished on top
-          after the final gavel.
+          {noEligibleWinner
+            ? "One or more squads failed the mandatory roster rules."
+            : `${winners.map((winner) => winner.teamName).join(" & ")} finished on top after the final gavel.`}
         </p>
         <div className="winner-score">
           <span>WINNING TOTAL</span>
@@ -1403,7 +1470,7 @@ function Results({
         <div className="result-list">
           {results.map((result, index) => (
             <article
-              className={`result-row${result.jointWinner ? " winner" : ""}`}
+              className={`result-row${result.jointWinner ? " winner" : ""}${!result.eligible ? " ineligible" : ""}`}
               key={result.teamId}
               style={
                 {
@@ -1425,6 +1492,9 @@ function Results({
                 <span className="result-team-block">
                   <strong>{result.teamName}</strong>
                   <small>{result.franchiseName}</small>
+                  {!result.eligible && (
+                    <em>{result.ineligibilityReasons.join(" · ")}</em>
+                  )}
                 </span>
                 <span className="result-squad-count">
                   {result.squadSize}
@@ -1500,7 +1570,6 @@ function AdminPanel({
   onStyleChange,
   onClose,
   onPause,
-  onForceSettle,
   onEnd,
   onApply,
 }: {
@@ -1514,7 +1583,6 @@ function AdminPanel({
   onStyleChange: (value: "duel" | "open") => void;
   onClose: () => void;
   onPause: () => Promise<void>;
-  onForceSettle: () => Promise<void>;
   onEnd: () => Promise<void>;
   onApply: () => Promise<void>;
 }) {
@@ -1622,23 +1690,12 @@ function AdminPanel({
           </span>
         </button>
         <button
-          className="admin-action-row"
-          disabled={working || room.status !== "live" || room.paused}
-          onClick={() => run(onForceSettle)}
-        >
-          <Gavel size={18} />
-          <span>
-            <strong>Force settle this lot</strong>
-            <small>Award the player to the current highest bidder.</small>
-          </span>
-        </button>
-        <button
           className="admin-action-row danger"
           disabled={working || loading}
           onClick={() => {
             if (
               window.confirm(
-                "End the auction now and reveal all hidden team scores?",
+                "End the auction and reveal all hidden team scores? Every franchise must have at least 18 players and obey the overseas and uncapped rules.",
               )
             ) {
               void run(onEnd);
@@ -1648,7 +1705,9 @@ function AdminPanel({
           <StopCircle size={18} />
           <span>
             <strong>End auction and reveal</strong>
-            <small>Calculate the final hidden-point leaderboard.</small>
+            <small>
+              Available after every squad satisfies the 18-player rule.
+            </small>
           </span>
         </button>
       </aside>

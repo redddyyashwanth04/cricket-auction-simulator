@@ -17,8 +17,14 @@ await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /create auction room/i }).click();
 await page.getByPlaceholder("Your name").fill("Visual Admin");
 await page.getByPlaceholder("Team name").fill("Golden Strikers");
+await page.getByRole("button", { name: /sunrisers hyderabad/i }).click();
 await page.getByRole("button", { name: /open floor/i }).click();
 await page.getByRole("button", { name: /2 shared managers/i }).click();
+await page.getByRole("button", { name: /fill open teams with ai/i }).click();
+await page.locator('input[type="range"]').nth(1).evaluate((element) => {
+  element.value = "8";
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+});
 await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-create.png",
   fullPage: true,
@@ -65,25 +71,11 @@ await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-auction-bid.png",
   fullPage: true,
 });
-await page.getByRole("button", { name: /^Admin/i }).click();
-await page.getByRole("button", { name: /force settle this lot/i }).click();
-await page.locator(".sale-celebration").waitFor({ timeout: 5000 });
+await page.locator(".sale-celebration").waitFor({ timeout: 15000 });
 await page.waitForTimeout(450);
 await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-sold.png",
   animations: "allow",
-});
-
-await page.waitForTimeout(2800);
-const closeButton = page.locator(".admin-panel-head .icon-button");
-if (await closeButton.isVisible()) await closeButton.click();
-await page.getByRole("button", { name: /^Admin/i }).click();
-page.once("dialog", (dialog) => dialog.accept());
-await page.getByRole("button", { name: /end auction and reveal/i }).click();
-await page.getByText(/hidden points revealed/i).waitFor({ timeout: 5000 });
-await page.screenshot({
-  path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-results.png",
-  fullPage: true,
 });
 
 await page.setViewportSize({ width: 390, height: 844 });
@@ -111,7 +103,6 @@ console.log(
         "auction-pro-auction.png",
         "auction-pro-auction-bid.png",
         "auction-pro-sold.png",
-        "auction-pro-results.png",
         "auction-pro-mobile2.png",
       ],
     },

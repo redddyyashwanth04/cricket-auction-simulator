@@ -2411,6 +2411,13 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 7px;
 }
 
+.team-rail-copy small {
+  color: #596476;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 6.5px;
+  white-space: nowrap;
+}
+
 .team-state {
   width: 8px;
   height: 8px;
@@ -2993,10 +3000,45 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 17px;
+  gap: 13px;
   margin-top: 7px;
   color: #7f8a9c;
   font-size: 8.5px;
+}
+
+.bid-increment-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 7px;
+  color: #667184;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 7px;
+}
+
+.bid-increment-rule strong {
+  color: #b7c0cf;
+}
+
+.bid-increment-rule i {
+  width: 1px;
+  height: 11px;
+  margin: 0 4px;
+  background: var(--line-strong);
+}
+
+.mini-rule-stat {
+  display: inline-grid;
+  min-width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--gold);
+  background: rgba(246, 189, 71, 0.08);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 7px;
+  font-weight: 800;
 }
 
 .my-table-status span {
@@ -3808,7 +3850,7 @@ input[type="range"]::-webkit-slider-thumb {
   display: grid;
   place-items: center;
   overflow: hidden;
-  animation: saleOverlay 2.4s both;
+  animation: saleOverlay 3.4s both;
 }
 
 .sale-backdrop {
@@ -4126,6 +4168,11 @@ input[type="range"]::-webkit-slider-thumb {
     rgba(255, 255, 255, 0.018);
 }
 
+.result-row.ineligible {
+  border-color: rgba(255, 107, 116, 0.17);
+  background: rgba(255, 107, 116, 0.025);
+}
+
 .result-summary {
   display: grid;
   width: 100%;
@@ -4177,6 +4224,13 @@ input[type="range"]::-webkit-slider-thumb {
 .result-team-block small {
   color: #687386;
   font-size: 7px;
+}
+
+.result-team-block em {
+  color: #f5a0a5;
+  font-size: 7px;
+  font-style: normal;
+  line-height: 1.35;
 }
 
 .result-squad-count,

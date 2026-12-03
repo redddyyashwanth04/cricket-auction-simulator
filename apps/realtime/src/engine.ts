@@ -25,6 +25,7 @@ export type CreateRoomInput = {
   clientId: string;
   name: string;
   teamName?: string;
+  franchiseId?: string;
   settings: RoomSettings;
 };
 
@@ -137,6 +138,24 @@ function isForeign(leagueId: LeagueId, player: Player): boolean {
   return !getLeague(leagueId).homeFlags.includes(player.c);
 }
 
+function minimumSquadReserve(room: ServerRoom, squadSize: number): number {
+  const rules = getLeague(room.settings.leagueId).rules;
+  const remainingSlots = Math.max(0, rules.minSquad - squadSize);
+  const minimumBase = Math.min(
+    ...getLeague(room.settings.leagueId).players.map((player) => player.bp),
+  );
+  return roundCurrency(remainingSlots * minimumBase);
+}
+
+function refreshTeamBudgetLimits(room: ServerRoom) {
+  for (const team of room.teams) {
+    team.minimumPurseReserve = minimumSquadReserve(room, team.squad.length);
+    team.maximumBid = roundCurrency(
+      Math.max(0, team.purse - team.minimumPurseReserve),
+    );
+  }
+}
+
 export class AuctionEngine {
   private rooms = new Map<string, ServerRoom>();
   private roomByCode = new Map<string, string>();
@@ -196,8 +215,20 @@ export class AuctionEngine {
       2,
       Math.min(settings.teamCount, league.franchises.length),
     );
+    const preferredFranchise = league.franchises.find(
+      (franchise) => franchise.id === input.franchiseId,
+    );
+    const franchiseOrder = preferredFranchise
+      ? [
+          preferredFranchise,
+          ...league.franchises.filter(
+            (franchise) => franchise.id !== preferredFranchise.id,
+          ),
+        ]
+      : league.franchises;
+
     const teams = Array.from({ length: teamCount }, (_, index) => {
-      const franchise = league.franchises[index];
+      const franchise = franchiseOrder[index];
       const isAdminTeam = index === 0;
       const isBot = settings.botFill && index > 0;
       return {
@@ -214,6 +245,8 @@ export class AuctionEngine {
         secondary: franchise.tc,
         purse: settings.purse,
         spent: 0,
+        minimumPurseReserve: 0,
+        maximumBid: settings.purse,
         isBot,
         botPersonality: (["aggressive", "balanced", "frugal"] as const)[
           index % 3
@@ -274,6 +307,7 @@ export class AuctionEngine {
     );
     room.eventLog.push(created);
     room.lastEvent = created;
+    refreshTeamBudgetLimits(room);
     this.rooms.set(room.id, room);
     this.roomByCode.set(room.code, room.id);
     this.emit(room);
@@ -406,9 +440,27 @@ export class AuctionEngine {
     ) {
       throw new Error("Your overseas player quota is full.");
     }
+    const rules = getLeague(room.settings.leagueId).rules;
+    const uncappedAfterBid =
+      team.squad.filter((item) => !item.capped).length +
+      (player.capped ? 0 : 1);
+    if (
+      team.squad.length + 1 >= rules.maxSquad &&
+      uncappedAfterBid < rules.minUncapped
+    ) {
+      throw new Error(
+        `Roster blocked: keep at least ${rules.minUncapped} uncapped player slot.`,
+      );
+    }
 
     const price = nextBid(room);
-    if (price > team.purse) throw new Error("Insufficient purse for this bid.");
+    const futureSquadSize = team.squad.length + 1;
+    const futureReserve = minimumSquadReserve(room, futureSquadSize);
+    if (price + futureReserve > team.purse) {
+      throw new Error(
+        `Bid blocked: reserve ₹${futureReserve.toFixed(2)} Cr for the minimum 18-player squad.`,
+      );
+    }
 
     room.currentBid = price;
     room.leaderTeamId = team.id;
@@ -478,12 +530,6 @@ export class AuctionEngine {
     this.emit(room);
   }
 
-  forceSettle(room: ServerRoom, clientId: string) {
-    this.requireAdmin(room, clientId);
-    if (!room.currentPlayer) throw new Error("No player is on the podium.");
-    this.settleCurrentPlayer(room);
-  }
-
   updateSettings(
     room: ServerRoom,
     clientId: string,
@@ -499,6 +545,7 @@ export class AuctionEngine {
       for (const team of room.teams) {
         team.purse = roundCurrency(Math.max(0, purse - team.spent));
       }
+      refreshTeamBudgetLimits(room);
     }
     if (updates.auctionStyle) {
       room.settings.auctionStyle = updates.auctionStyle;
@@ -520,6 +567,37 @@ export class AuctionEngine {
   endAuction(room: ServerRoom, clientId: string) {
     this.requireAdmin(room, clientId);
     if (room.status === "completed") return;
+    const rules = getLeague(room.settings.leagueId).rules;
+    const incomplete = room.teams
+      .filter((team) => team.squad.length < rules.minSquad)
+      .map(
+        (team) =>
+          `${team.shortName} needs ${rules.minSquad - team.squad.length} more`,
+      );
+    if (incomplete.length) {
+      throw new Error(
+        `The auction cannot end until every squad has ${rules.minSquad} players. ${incomplete.join("; ")}.`,
+      );
+    }
+    const invalidRosters = room.teams
+      .map((team) => {
+        const foreign = team.squad.filter((player) =>
+          isForeign(room.settings.leagueId, player),
+        ).length;
+        const uncapped = team.squad.filter((player) => !player.capped).length;
+        const reasons = [
+          team.squad.length > rules.maxSquad && "squad above maximum",
+          foreign > rules.maxForeign && "overseas limit exceeded",
+          uncapped < rules.minUncapped && "uncapped-player rule unmet",
+        ].filter(Boolean);
+        return reasons.length ? `${team.shortName}: ${reasons.join(", ")}` : "";
+      })
+      .filter(Boolean);
+    if (invalidRosters.length) {
+      throw new Error(
+        `The auction cannot end with invalid squads. ${invalidRosters.join("; ")}.`,
+      );
+    }
     if (room.status === "live" && room.currentPlayer) {
       this.finishLivePlayer(room);
     }
@@ -562,7 +640,6 @@ export class AuctionEngine {
     this.clearTimers(room);
     if (room.status !== "live") return;
     const nextId = room.queue.shift();
-    room.soldCelebration = null;
     room.activeTeamIds = [];
     room.droppedTeamIds = [];
     room.leaderTeamId = null;
@@ -637,7 +714,31 @@ export class AuctionEngine {
     ) {
       return;
     }
+    const candidate = getLeague(room.settings.leagueId).players.find(
+      (player) => player.id === room.currentPlayer?.id,
+    );
+    if (!candidate) return;
+    const rules = getLeague(room.settings.leagueId).rules;
+    if (
+      isForeign(room.settings.leagueId, candidate) &&
+      team.squad.filter((player) =>
+        isForeign(room.settings.leagueId, player),
+      ).length >= rules.maxForeign
+    ) {
+      return;
+    }
+    const uncappedAfterBid =
+      team.squad.filter((player) => !player.capped).length +
+      (candidate.capped ? 0 : 1);
+    if (
+      team.squad.length + 1 >= rules.maxSquad &&
+      uncappedAfterBid < rules.minUncapped
+    ) {
+      return;
+    }
     const price = nextBid(room);
+    const futureReserve = minimumSquadReserve(room, team.squad.length + 1);
+    if (price + futureReserve > team.purse) return;
     const hiddenRating = room.secretScores[room.currentPlayer.id] ?? 50;
     const personalityMultiplier =
       team.botPersonality === "aggressive"
@@ -691,7 +792,7 @@ export class AuctionEngine {
       this.finishAuction(room);
       return;
     }
-    room.narrativeTimer = setTimeout(() => this.nominateNext(room), 2300);
+    room.narrativeTimer = setTimeout(() => this.nominateNext(room), 3200);
     this.emit(room);
   }
 
@@ -723,6 +824,7 @@ export class AuctionEngine {
     team.squad.push(squadPlayer);
     team.spent = roundCurrency(team.spent + room.currentBid);
     team.purse = roundCurrency(Math.max(0, team.purse - room.currentBid));
+    refreshTeamBudgetLimits(room);
     room.soldCount += 1;
     const franchise = getLeague(room.settings.leagueId).franchises.find(
       (item) => item.id === team.franchiseId,
@@ -757,14 +859,42 @@ export class AuctionEngine {
     room.leaderTeamId = null;
     room.activeTeamIds = [];
     room.droppedTeamIds = [];
-    const scores = room.teams.map((team) => ({
-      team,
-      score: teamScore(team, room.secretScores),
-    }));
-    const highest = Math.max(0, ...scores.map((item) => item.score));
+    const rules = getLeague(room.settings.leagueId).rules;
+    const scores = room.teams.map((team) => {
+      const foreign = team.squad.filter((player) =>
+        isForeign(room.settings.leagueId, player),
+      ).length;
+      const uncapped = team.squad.filter((player) => !player.capped).length;
+      const ineligibilityReasons: string[] = [];
+      if (team.squad.length < rules.minSquad) {
+        ineligibilityReasons.push(
+          `Needs ${rules.minSquad - team.squad.length} more players`,
+        );
+      }
+      if (team.squad.length > rules.maxSquad) {
+        ineligibilityReasons.push(`Exceeds ${rules.maxSquad} players`);
+      }
+      if (foreign > rules.maxForeign) {
+        ineligibilityReasons.push(`Exceeds ${rules.maxForeign} overseas players`);
+      }
+      if (uncapped < rules.minUncapped) {
+        ineligibilityReasons.push(
+          `Needs ${rules.minUncapped - uncapped} more uncapped player`,
+        );
+      }
+      return {
+        team,
+        score: teamScore(team, room.secretScores),
+        ineligibilityReasons,
+      };
+    });
+    const eligibleScores = scores
+      .filter((item) => item.ineligibilityReasons.length === 0)
+      .map((item) => item.score);
+    const highest = Math.max(-1, ...eligibleScores);
     room.result = scores
       .map(
-        ({ team, score }): TeamResult => ({
+        ({ team, score, ineligibilityReasons }): TeamResult => ({
           teamId: team.id,
           teamName: team.name,
           franchiseName:
@@ -775,7 +905,12 @@ export class AuctionEngine {
           score,
           squadSize: team.squad.length,
           spent: team.spent,
-          jointWinner: score === highest,
+          eligible: ineligibilityReasons.length === 0,
+          ineligibilityReasons,
+          jointWinner:
+            ineligibilityReasons.length === 0 &&
+            score === highest &&
+            highest >= 0,
           players: team.squad.map((player) => ({
             id: player.id,
             name: player.name,
@@ -815,6 +950,7 @@ export class AuctionEngine {
         narrativeTimer: null,
         botTimers: [],
       };
+      refreshTeamBudgetLimits(restored);
       this.rooms.set(restored.id, restored);
       this.roomByCode.set(restored.code, restored.id);
       if (

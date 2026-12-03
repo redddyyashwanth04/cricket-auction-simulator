@@ -7,7 +7,7 @@ import type {
 
 export type LeagueSummary = Pick<
   League,
-  "id" | "name" | "full" | "flag" | "rules"
+  "id" | "name" | "full" | "flag" | "rules" | "homeFlags"
 > & {
   franchises: League["franchises"];
   playerCount: number;
@@ -21,6 +21,7 @@ export type RoomView = {
 export type CreateRoomPayload = {
   name: string;
   teamName?: string;
+  franchiseId: string;
   settings: {
     leagueId: LeagueId;
     purse: number;

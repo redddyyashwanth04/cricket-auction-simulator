@@ -74,6 +74,7 @@ export function CreateRoomScreen({
     await onCreate({
       name: name.trim(),
       teamName: teamNamePreview,
+      franchiseId: franchise.id,
       settings: {
         leagueId,
         purse,

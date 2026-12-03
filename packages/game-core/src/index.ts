@@ -95,6 +95,8 @@ export type Team = {
   secondary: string;
   purse: number;
   spent: number;
+  minimumPurseReserve: number;
+  maximumBid: number;
   isBot: boolean;
   botPersonality: "aggressive" | "balanced" | "frugal";
   members: string[];
@@ -151,6 +153,8 @@ export type TeamResult = {
   squadSize: number;
   spent: number;
   jointWinner: boolean;
+  eligible: boolean;
+  ineligibilityReasons: string[];
   players: Array<{
     id: string;
     name: string;
@@ -231,10 +235,7 @@ export function getPlayer(leagueId: LeagueId, playerId: string): Player {
 }
 
 export function nextBidIncrement(price: number): number {
-  if (price < 1) return 0.05;
-  if (price < 2) return 0.1;
-  if (price < 5) return 0.2;
-  return 0.25;
+  return price < 5 ? 0.25 : 0.5;
 }
 
 export function nextBid(room: Pick<PublicRoom, "currentBid" | "leaderTeamId">): number {

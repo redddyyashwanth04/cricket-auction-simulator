@@ -110,11 +110,23 @@ function getClientId(socketAuth: unknown): string {
 }
 
 function emitRoom(room: ServerRoom) {
+  const announcedSaleAt = saleAnnouncements.get(room.id);
+  if (
+    room.soldCelebration &&
+    announcedSaleAt !== room.soldCelebration.soldAt
+  ) {
+    saleAnnouncements.set(room.id, room.soldCelebration.soldAt);
+    io.to(roomChannel(room.code)).emit("auction:sold", {
+      roomId: room.id,
+      sale: room.soldCelebration,
+    });
+  }
   io.to(roomChannel(room.code)).emit("room:state", {
     room: engine.snapshot(room),
   });
 }
 
+const saleAnnouncements = new Map<string, number>();
 engine.subscribe(emitRoom);
 
 io.on("connection", (socket) => {
@@ -126,6 +138,7 @@ io.on("connection", (socket) => {
       input: {
         name: string;
         teamName?: string;
+        franchiseId?: string;
         settings: RoomSettings;
       },
       ack: Ack<{ room: PublicRoom; viewer: ViewerState }>,
@@ -135,6 +148,7 @@ io.on("connection", (socket) => {
           clientId,
           name: input.name,
           teamName: input.teamName,
+          franchiseId: input.franchiseId,
           settings: input.settings,
         });
         void socket.join(roomChannel(result.room.code));
@@ -242,20 +256,6 @@ io.on("connection", (socket) => {
         const room = engine.getRoomByCode(input.code);
         if (!room) throw new Error("Room not found.");
         engine.pause(room, clientId);
-        ack({ ok: true, data: { room: engine.snapshot(room) } });
-      } catch (error) {
-        ack({ ok: false, error: (error as Error).message });
-      }
-    },
-  );
-
-  socket.on(
-    "admin:force-settle",
-    (input: { code: string }, ack: Ack<{ room: PublicRoom }>) => {
-      try {
-        const room = engine.getRoomByCode(input.code);
-        if (!room) throw new Error("Room not found.");
-        engine.forceSettle(room, clientId);
         ack({ ok: true, data: { room: engine.snapshot(room) } });
       } catch (error) {
         ack({ ok: false, error: (error as Error).message });

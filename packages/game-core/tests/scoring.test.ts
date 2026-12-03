@@ -4,6 +4,7 @@ import {
   cricketDomainRating,
   generateSecretScores,
   getLeague,
+  nextBidIncrement,
   poolCategory,
 } from "../src";
 
@@ -27,6 +28,15 @@ describe("hidden scoring", () => {
       expect(value).toBeGreaterThanOrEqual(1);
       expect(value).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe("bid increments", () => {
+  it("raises bids by 25 lakhs up to 5 Cr and 50 lakhs above 5 Cr", () => {
+    expect(nextBidIncrement(0.3)).toBe(0.25);
+    expect(nextBidIncrement(4.9)).toBe(0.25);
+    expect(nextBidIncrement(5)).toBe(0.5);
+    expect(nextBidIncrement(12)).toBe(0.5);
   });
 });
 

@@ -8,6 +8,7 @@ export default function Home() {
     name: league.name,
     full: league.full,
     flag: league.flag,
+    homeFlags: league.homeFlags,
     rules: league.rules,
     franchises: league.franchises,
     playerCount: league.players.length,

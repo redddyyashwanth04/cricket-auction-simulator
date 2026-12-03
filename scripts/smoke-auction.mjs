@@ -29,6 +29,7 @@ const rival = await connect("smoke-rival");
 const created = await emit(admin, "room:create", {
   name: "Smoke Admin",
   teamName: "Smoke Strikers",
+  franchiseId: "srh",
   settings: {
     leagueId: "ipl",
     purse: 120,
@@ -41,6 +42,12 @@ const created = await emit(admin, "room:create", {
 });
 
 const code = created.room.code;
+if (created.room.teams[0].franchiseId !== "srh") {
+  throw new Error("Selected franchise was not assigned to the host team");
+}
+if (new Set(created.room.teams.map((team) => team.franchiseId)).size !== 3) {
+  throw new Error("Franchise assignment produced duplicate teams");
+}
 const joined = await emit(rival, "room:join", {
   code,
   name: "Smoke Rival",
@@ -55,25 +62,51 @@ await emit(admin, "auction:start", { code });
 await new Promise((resolve) => setTimeout(resolve, 100));
 const bid = await emit(admin, "auction:bid", { code });
 if (!bid.room.currentPlayer) throw new Error("Player was not nominated");
-const settled = await emit(admin, "admin:end", { code });
-const serialized = JSON.stringify(settled);
+const expectedCounterBid = Math.round((bid.room.currentBid + 0.25) * 100) / 100;
+const counterBid = await emit(rival, "auction:bid", { code });
+if (counterBid.room.currentBid !== expectedCounterBid) {
+  throw new Error(
+    `Expected a 25-lakh increment from ${bid.room.currentBid} to ${expectedCounterBid}, received ${counterBid.room.currentBid}`,
+  );
+}
+const serialized = JSON.stringify(counterBid);
+const poolNames = counterBid.room.currentPool?.players.map(
+  (player) => player.name,
+);
+if (!poolNames?.length || !counterBid.room.currentPool) {
+  throw new Error("Current auction pool was not included in public state");
+}
+if (
+  JSON.stringify(poolNames) !==
+  JSON.stringify([...poolNames].sort((a, b) => a.localeCompare(b)))
+) {
+  throw new Error("Current pool roster is not alphabetized");
+}
 
 if (serialized.includes("secretScores") || serialized.includes("scoringSeed")) {
   throw new Error("A secret scoring field leaked into public room state");
 }
-if (!settled.room.result?.length) throw new Error("Final result was not calculated");
-if (settled.room.result.every((team) => team.score === 0)) {
-  throw new Error("Winning squad did not reveal hidden points");
+
+let prematureEndBlocked = false;
+try {
+  await emit(admin, "admin:end", { code });
+} catch (error) {
+  prematureEndBlocked = /cannot end until every squad has 18 players/i.test(
+    error.message,
+  );
+}
+if (!prematureEndBlocked) {
+  throw new Error("Administrator ended the auction before minimum squads were built");
 }
 
 console.log(
   JSON.stringify(
     {
       room: code,
-      status: settled.room.status,
-      sold: settled.room.soldCount,
-      leader: settled.room.result[0].teamName,
-      score: settled.room.result[0].score,
+      status: bid.room.status,
+      selectedFranchise: created.room.teams[0].franchiseId,
+      currentBid: counterBid.room.currentBid,
+      prematureEndBlocked,
       secretScoringLeaked: false,
     },
     null,

@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PublicRoom, ViewerState } from "@auction/game-core";
+import type {
+  PublicRoom,
+  SoldCelebration,
+  ViewerState,
+} from "@auction/game-core";
 import { CheckCircle2, XCircle } from "lucide-react";
 import {
   emitWithAck,
@@ -38,8 +42,11 @@ export function AuctionExperience({
   const [inviteCode, setInviteCode] = useState("");
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [announcedSale, setAnnouncedSale] =
+    useState<SoldCelebration | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const saleTimer = useRef<number | null>(null);
 
   const showToast = useCallback((message: string, tone: Toast["tone"]) => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -65,16 +72,35 @@ export function AuctionExperience({
     const onRoomState = (payload: { room: PublicRoom }) => {
       setRoom(payload.room);
     };
+    const onPlayerSold = (payload: {
+      roomId: string;
+      sale: SoldCelebration;
+    }) => {
+      if (saleTimer.current) window.clearTimeout(saleTimer.current);
+      setAnnouncedSale(payload.sale);
+      saleTimer.current = window.setTimeout(
+        () => setAnnouncedSale(null),
+        3400,
+      );
+      setRoom((current) =>
+        current?.id === payload.roomId
+          ? { ...current, soldCelebration: payload.sale }
+          : current,
+      );
+    };
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("room:state", onRoomState);
+    socket.on("auction:sold", onPlayerSold);
     if (!socket.connected) socket.connect();
 
     return () => {
       window.clearTimeout(hydrateTimer);
+      if (saleTimer.current) window.clearTimeout(saleTimer.current);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("room:state", onRoomState);
+      socket.off("auction:sold", onPlayerSold);
     };
   }, []);
 
@@ -101,6 +127,7 @@ export function AuctionExperience({
         emitWithAck<RoomView>("room:create", {
           name: payload.name,
           teamName: payload.teamName,
+          franchiseId: payload.franchiseId,
           settings: payload.settings,
         }),
     );
@@ -219,6 +246,7 @@ export function AuctionExperience({
           viewer={viewer}
           league={league}
           managerName={managerName}
+          announcedSale={announcedSale}
           connected={connected}
           loading={loading}
           onLeave={leaveRoom}
@@ -231,9 +259,6 @@ export function AuctionExperience({
               "admin:pause",
               room.paused ? "Bidding resumed." : "Bidding paused.",
             )
-          }
-          onForceSettle={() =>
-            roomAction("admin:force-settle", "Lot settled.")
           }
           onEnd={() =>
             roomAction("admin:end", "The auction is complete.")

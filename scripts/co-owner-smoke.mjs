@@ -105,7 +105,6 @@ if (!soloSeatBlocked) {
   throw new Error("Two managers were able to claim a one-manager franchise");
 }
 
-await emit(admin, "admin:end", { code });
 console.log(
   JSON.stringify(
     {
