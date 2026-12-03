@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import type { SyntheticEvent } from "react";
 import type { Player } from "@auction/game-core";
 import photoOverrides from "@/data/player-photos.json";
 
@@ -24,11 +27,15 @@ export function PlayerPortrait({
     player.photo ??
     (photoOverrides as Record<string, string>)[player.id] ??
     null;
+  const dynamicSource = `/api/player-photo?name=${encodeURIComponent(player.name)}`;
 
   return (
     <div className={`player-portrait tier-${player.tier.toLowerCase()} ${className}`}>
       <div className="portrait-orbit portrait-orbit-one" />
       <div className="portrait-orbit portrait-orbit-two" />
+      <div className="portrait-fallback" aria-hidden={Boolean(source)}>
+        <span>{initials(player.name)}</span>
+      </div>
       {source ? (
         <Image
           src={source}
@@ -37,11 +44,27 @@ export function PlayerPortrait({
           priority={priority}
           sizes="(max-width: 768px) 220px, 320px"
           className="portrait-photo"
+          onLoad={(event: SyntheticEvent<HTMLImageElement>) =>
+            event.currentTarget.classList.add("loaded")
+          }
+          onError={(event: SyntheticEvent<HTMLImageElement>) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
       ) : (
-        <div className="portrait-fallback">
-          <span>{initials(player.name)}</span>
-        </div>
+        <Image
+          src={dynamicSource}
+          alt={player.name}
+          fill
+          unoptimized
+          sizes="(max-width: 768px) 220px, 320px"
+          className="portrait-photo loaded"
+          priority={priority}
+          referrerPolicy="no-referrer"
+          onError={(event: SyntheticEvent<HTMLImageElement>) => {
+            event.currentTarget.style.display = "none";
+          }}
+        />
       )}
       <div className="portrait-shine" />
     </div>
