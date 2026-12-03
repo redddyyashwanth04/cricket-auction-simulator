@@ -77,6 +77,12 @@ await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-sold.png",
   animations: "allow",
 });
+await page.waitForTimeout(3600);
+await page.getByRole("button", { name: /squads/i }).click();
+await page.screenshot({
+  path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-squads.png",
+  fullPage: true,
+});
 
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
@@ -103,6 +109,7 @@ console.log(
         "auction-pro-auction.png",
         "auction-pro-auction-bid.png",
         "auction-pro-sold.png",
+        "auction-pro-squads.png",
         "auction-pro-mobile2.png",
       ],
     },

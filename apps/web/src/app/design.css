@@ -3462,10 +3462,83 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 7.5px;
 }
 
+.squad-role-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.role-composition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  color: #98a2b3;
+  background: rgba(255, 255, 255, 0.045);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 7px;
+}
+
+.role-composition b {
+  font-size: 6px;
+  letter-spacing: 0.05em;
+}
+
+.role-composition.role-BAT {
+  color: #83c6ff;
+}
+
+.role-composition.role-WK {
+  color: #c5a4ff;
+}
+
+.role-composition.role-AR {
+  color: #70e5b7;
+}
+
+.role-composition.role-BOWL {
+  color: #ff959b;
+}
+
 .squad-player-list {
   max-height: 320px;
   overflow-y: auto;
   padding: 6px;
+}
+
+.squad-role-group {
+  margin-bottom: 7px;
+}
+
+.squad-role-group:last-child {
+  margin-bottom: 0;
+}
+
+.squad-role-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  margin-bottom: 2px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.squad-role-heading strong {
+  flex: 1;
+  color: #b9c1cf;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.squad-role-heading > b {
+  color: #6f7a8c;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
 }
 
 .squad-player {

@@ -85,6 +85,7 @@ function serializeRoom(room: ServerRoom): PublicRoom {
     lastBidderName: room.lastBidderName,
     endsAt: room.endsAt,
     paused: room.paused,
+    inUnsoldRound: room.inUnsoldRound,
     queueRemaining: room.queue.length,
     soldCount: room.soldCount,
     unsoldCount: room.unsoldCount,
@@ -114,11 +115,17 @@ function activePool(room: ServerRoom): CurrentPool | null {
   );
   if (!current) return null;
 
-  const category = poolCategory(current);
+  const category = room.inUnsoldRound
+    ? "Unsold Pool"
+    : poolCategory(room.settings.leagueId, current);
   const remainingIds = new Set<string>([current.id]);
   for (const playerId of room.queue) {
     const player = league.players.find((item) => item.id === playerId);
-    if (player && poolCategory(player) === category) {
+    if (
+      player &&
+      (room.inUnsoldRound ||
+        poolCategory(room.settings.leagueId, player) === category)
+    ) {
       remainingIds.add(player.id);
     }
   }
@@ -278,6 +285,7 @@ export class AuctionEngine {
       lastBidderName: null,
       endsAt: null,
       paused: false,
+      inUnsoldRound: false,
       queueRemaining: 0,
       soldCount: 0,
       unsoldCount: 0,
@@ -392,6 +400,7 @@ export class AuctionEngine {
     if (room.status !== "lobby") throw new Error("The auction is already live.");
     room.status = "live";
     room.startedAt = Date.now();
+    room.inUnsoldRound = false;
     room.scoringSeed = randomUUID();
     room.secretScores = generateSecretScores(
       room.settings.leagueId,
@@ -639,6 +648,28 @@ export class AuctionEngine {
   private nominateNext(room: ServerRoom) {
     this.clearTimers(room);
     if (room.status !== "live") return;
+    if (
+      room.queue.length === 0 &&
+      !room.inUnsoldRound &&
+      room.unsoldPlayerIds.length > 0
+    ) {
+      room.inUnsoldRound = true;
+      room.queue = [...room.unsoldPlayerIds];
+      for (let index = room.queue.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [room.queue[index], room.queue[swapIndex]] = [
+          room.queue[swapIndex],
+          room.queue[index],
+        ];
+      }
+      const event = makeEvent(
+        "player-nominated",
+        "Unsold Pool opens",
+        "warning",
+      );
+      room.eventLog.push(event);
+      room.lastEvent = event;
+    }
     const nextId = room.queue.shift();
     room.activeTeamIds = [];
     room.droppedTeamIds = [];
@@ -662,7 +693,7 @@ export class AuctionEngine {
     room.endsAt = Date.now() + room.settings.timerSeconds * 1000;
     const event = makeEvent(
       "player-nominated",
-      `${player.name} enters ${poolCategory(player)}`,
+      `${player.name} enters ${room.inUnsoldRound ? "Unsold Pool" : poolCategory(room.settings.leagueId, player)}`,
       "neutral",
     );
     room.eventLog.push(event);
@@ -801,8 +832,10 @@ export class AuctionEngine {
     const player = room.currentPlayer;
     room.soldCelebration = null;
     if (!room.leaderTeamId) {
-      room.unsoldCount += 1;
-      room.unsoldPlayerIds.push(player.id);
+      if (!room.unsoldPlayerIds.includes(player.id)) {
+        room.unsoldPlayerIds.push(player.id);
+      }
+      room.unsoldCount = room.unsoldPlayerIds.length;
       const event = makeEvent(
         "player-unsold",
         `${player.name} went unsold`,
@@ -826,6 +859,12 @@ export class AuctionEngine {
     team.purse = roundCurrency(Math.max(0, team.purse - room.currentBid));
     refreshTeamBudgetLimits(room);
     room.soldCount += 1;
+    if (room.inUnsoldRound) {
+      room.unsoldPlayerIds = room.unsoldPlayerIds.filter(
+        (playerId) => playerId !== player.id,
+      );
+      room.unsoldCount = room.unsoldPlayerIds.length;
+    }
     const franchise = getLeague(room.settings.leagueId).franchises.find(
       (item) => item.id === team.franchiseId,
     );
@@ -937,6 +976,7 @@ export class AuctionEngine {
         ...room,
         lastBidClientId: room.lastBidClientId ?? null,
         lastBidderName: room.lastBidderName ?? null,
+        inUnsoldRound: room.inUnsoldRound ?? false,
         teams: room.teams.map((team) => ({
           ...team,
           memberNames: Object.fromEntries(

@@ -52,6 +52,16 @@ const roleShort: Record<Player["role"], string> = {
   "WK-Batter": "WK",
 };
 const SALE_REVEAL_MS = 3200;
+const squadRoleSections: Array<{
+  role: Player["role"];
+  label: string;
+  short: string;
+}> = [
+  { role: "Batter", label: "Batters", short: "BAT" },
+  { role: "WK-Batter", label: "Wicketkeepers", short: "WK" },
+  { role: "All-rounder", label: "All-rounders", short: "AR" },
+  { role: "Bowler", label: "Bowlers", short: "BOWL" },
+];
 
 function useClock(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -1199,56 +1209,90 @@ function SquadsView({
   });
   return (
     <div className="squads-grid">
-      {ordered.map((team) => (
-        <article
-          className={`squad-card${team.id === viewer.teamId ? " mine" : ""}`}
-          key={team.id}
-          style={
-            {
-              "--team-accent": team.accent,
-              "--team-secondary": team.secondary,
-            } as React.CSSProperties
-          }
-        >
-          <div className="squad-card-head">
-            <span>{team.shortName}</span>
-            <div>
-              <h3>{team.name}</h3>
-              <p>
-                {league.franchises.find((item) => item.id === team.franchiseId)?.n}
-              </p>
-            </div>
-            <strong>₹{formatMoney(team.purse)} Cr</strong>
-          </div>
-          <div className="squad-summary">
-            <span>{team.squad.length} bought</span>
-            <span>₹{formatMoney(team.spent)} Cr spent</span>
-          </div>
-          <div className="squad-player-list">
-            {team.squad.length ? (
-              team.squad.map((player) => (
-                <div className="squad-player" key={player.id}>
-                  <span className={`role-mini role-${roleShort[player.role]}`}>
-                    {roleShort[player.role]}
-                  </span>
-                  <div>
-                    <strong>{player.name}</strong>
-                    <small>
-                      {player.c} {player.role}
-                    </small>
-                  </div>
-                  <b>₹{formatMoney(player.boughtFor)}</b>
-                </div>
-              ))
-            ) : (
-              <div className="empty-squad">
-                <Gavel size={23} />
-                <span>No signings yet</span>
+      {ordered.map((team) => {
+        const groups = squadRoleSections.map((section) => ({
+          ...section,
+          players: team.squad.filter((player) => player.role === section.role),
+        }));
+        return (
+          <article
+            className={`squad-card${team.id === viewer.teamId ? " mine" : ""}`}
+            key={team.id}
+            style={
+              {
+                "--team-accent": team.accent,
+                "--team-secondary": team.secondary,
+              } as React.CSSProperties
+            }
+          >
+            <div className="squad-card-head">
+              <span>{team.shortName}</span>
+              <div>
+                <h3>{team.name}</h3>
+                <p>
+                  {
+                    league.franchises.find(
+                      (item) => item.id === team.franchiseId,
+                    )?.n
+                  }
+                </p>
               </div>
-            )}
-          </div>
-        </article>
-      ))}
+              <strong>₹{formatMoney(team.purse)} Cr left</strong>
+            </div>
+            <div className="squad-summary">
+              <span>{team.squad.length} bought</span>
+              <span>₹{formatMoney(team.spent)} Cr spent</span>
+            </div>
+            <div className="squad-role-labels">
+              {groups.map((group) => (
+                <span
+                  className={`role-composition role-${group.short}`}
+                  key={group.role}
+                >
+                  <b>{group.short}</b>
+                  {group.players.length}
+                </span>
+              ))}
+            </div>
+            <div className="squad-player-list">
+              {team.squad.length ? (
+                groups.map(
+                  (group) =>
+                    group.players.length > 0 && (
+                      <section className="squad-role-group" key={group.role}>
+                        <div className="squad-role-heading">
+                          <span
+                            className={`role-mini role-${group.short}`}
+                          >
+                            {group.short}
+                          </span>
+                          <strong>{group.label}</strong>
+                          <b>{group.players.length}</b>
+                        </div>
+                        {group.players.map((player) => (
+                          <div className="squad-player" key={player.id}>
+                            <div>
+                              <strong>{player.name}</strong>
+                              <small>
+                                {player.c} {player.role}
+                              </small>
+                            </div>
+                            <b>₹{formatMoney(player.boughtFor)}</b>
+                          </div>
+                        ))}
+                      </section>
+                    ),
+                )
+              ) : (
+                <div className="empty-squad">
+                  <Gavel size={23} />
+                  <span>No signings yet</span>
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

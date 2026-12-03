@@ -48,19 +48,26 @@ describe("auction catalog", () => {
     expect(new Set(queue).size).toBe(327);
   });
 
-  it("orders capped batting and wicketkeepers before the other cap groups", () => {
+  it("orders every auction slot according to the published pool sequence", () => {
     const league = getLeague("ipl");
     const queue = buildAuctionQueue("ipl");
     const categories = queue.map((id) =>
-      poolCategory(league.players.find((player) => player.id === id)!),
+      poolCategory(
+        "ipl",
+        league.players.find((player) => player.id === id)!,
+      ),
     );
     const order = [
-      "Capped Batting & WK",
-      "Capped All-rounders",
-      "Capped Bowlers",
-      "Uncapped Batting & WK",
-      "Uncapped All-rounders",
-      "Uncapped Bowlers",
+      "Icon Pool",
+      "Batsman - 1",
+      "All Rounders - 1",
+      "Bowlers - 1",
+      "Batsman - 2",
+      "All Rounders - 2",
+      "Bowlers - 2",
+      "Uncapped Batsman - 1",
+      "Uncapped Allrounders - 1",
+      "Uncapped Bowlers - 1",
     ];
     const compact = categories.filter(
       (category, index) => category !== categories[index - 1],
@@ -80,7 +87,10 @@ describe("auction catalog", () => {
     const categories = (queue: string[]) =>
       queue
         .map((id) =>
-          poolCategory(league.players.find((player) => player.id === id)!),
+          poolCategory(
+            "ipl",
+            league.players.find((player) => player.id === id)!,
+          ),
         )
         .filter((category, index, values) => category !== values[index - 1]);
 

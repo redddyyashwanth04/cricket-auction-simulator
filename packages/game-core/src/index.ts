@@ -181,6 +181,7 @@ export type PublicRoom = {
   lastBidderName: string | null;
   endsAt: number | null;
   paused: boolean;
+  inUnsoldRound: boolean;
   queueRemaining: number;
   soldCount: number;
   unsoldCount: number;
@@ -247,25 +248,81 @@ export function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-function roleGroup(role: PlayerRole): "Batting & WK" | "Bowlers" | "All-rounders" {
+function roleGroup(role: PlayerRole): "Batsman" | "Bowlers" | "All Rounders" {
   if (role === "Bowler") return "Bowlers";
-  if (role === "All-rounder") return "All-rounders";
-  return "Batting & WK";
+  if (role === "All-rounder") return "All Rounders";
+  return "Batsman";
 }
 
-export function poolCategory(player: Player): string {
-  const capGroup = player.capped ? "Capped" : "Uncapped";
-  return `${capGroup} ${roleGroup(player.role)}`;
+export const auctionPoolOrder = [
+  "Icon Pool",
+  "Batsman - 1",
+  "All Rounders - 1",
+  "Bowlers - 1",
+  "Batsman - 2",
+  "All Rounders - 2",
+  "Bowlers - 2",
+  "Uncapped Batsman - 1",
+  "Uncapped Allrounders - 1",
+  "Uncapped Bowlers - 1",
+] as const;
+
+const poolCategoryCache = new Map<LeagueId, Map<string, string>>();
+
+function assignPoolCategories(leagueId: LeagueId): Map<string, string> {
+  const cached = poolCategoryCache.get(leagueId);
+  if (cached) return cached;
+
+  const league = getLeague(leagueId);
+  const categories = new Map<string, string>();
+  const capped: Record<
+    "Batsman" | "All Rounders" | "Bowlers",
+    Array<{ id: string; value: number }>
+  > = {
+    Batsman: [],
+    "All Rounders": [],
+    Bowlers: [],
+  };
+
+  for (const player of league.players) {
+    if (player.tier === "Icon") {
+      categories.set(player.id, "Icon Pool");
+      continue;
+    }
+    const foreign = !league.homeFlags.includes(player.c);
+    if (!foreign && !player.capped) {
+      const group = roleGroup(player.role);
+      categories.set(
+        player.id,
+        group === "Batsman"
+          ? "Uncapped Batsman - 1"
+          : group === "All Rounders"
+            ? "Uncapped Allrounders - 1"
+            : "Uncapped Bowlers - 1",
+      );
+      continue;
+    }
+    capped[roleGroup(player.role)].push({
+      id: player.id,
+      value: player.value,
+    });
+  }
+
+  for (const group of ["Batsman", "All Rounders", "Bowlers"] as const) {
+    const players = capped[group].sort((a, b) => b.value - a.value);
+    const split = Math.ceil(players.length / 2);
+    players.forEach((player, index) => {
+      categories.set(player.id, `${group} - ${index < split ? 1 : 2}`);
+    });
+  }
+
+  poolCategoryCache.set(leagueId, categories);
+  return categories;
 }
 
-const poolOrder = [
-  "Capped Batting & WK",
-  "Capped All-rounders",
-  "Capped Bowlers",
-  "Uncapped Batting & WK",
-  "Uncapped All-rounders",
-  "Uncapped Bowlers",
-];
+export function poolCategory(leagueId: LeagueId, player: Player): string {
+  return assignPoolCategories(leagueId).get(player.id) ?? "Batsman - 2";
+}
 
 export function buildAuctionQueue(
   leagueId: LeagueId,
@@ -273,17 +330,17 @@ export function buildAuctionQueue(
 ): string[] {
   const seen = new Set<string>();
   const grouped = new Map<string, Player[]>();
-  for (const category of poolOrder) grouped.set(category, []);
+  for (const category of auctionPoolOrder) grouped.set(category, []);
 
   for (const player of getLeague(leagueId).players) {
-      const key = player.name.trim().toLowerCase();
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      grouped.get(poolCategory(player))?.push(player);
+    const key = player.name.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    grouped.get(poolCategory(leagueId, player))?.push(player);
   }
 
   const queue: string[] = [];
-  for (const category of poolOrder) {
+  for (const category of auctionPoolOrder) {
     const players = grouped.get(category) ?? [];
     for (let index = players.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(random() * (index + 1));
