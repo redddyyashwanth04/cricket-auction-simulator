@@ -3584,6 +3584,223 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 7px;
 }
 
+/* Current slot pool */
+.pool-view {
+  padding: 9px;
+}
+
+.pool-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pool-view-head h2 {
+  margin: 6px 0 5px;
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: -0.055em;
+}
+
+.pool-view-head p {
+  color: #7c879a;
+  font-size: 9.5px;
+}
+
+.pool-count {
+  display: grid;
+  width: 66px;
+  height: 66px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(246, 189, 71, 0.25);
+  border-radius: 50%;
+  color: var(--gold);
+  background: rgba(246, 189, 71, 0.07);
+  box-shadow: 0 0 30px rgba(246, 189, 71, 0.07);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 25px;
+  font-weight: 850;
+}
+
+.pool-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 13px;
+}
+
+.pool-roster-player {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.pool-roster-player.current {
+  border-color: rgba(246, 189, 71, 0.4);
+  background:
+    linear-gradient(110deg, rgba(246, 189, 71, 0.08), transparent 70%),
+    rgba(255, 255, 255, 0.02);
+}
+
+.pool-roster-player > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pool-roster-player strong {
+  overflow: hidden;
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-roster-player small {
+  color: #687386;
+  font-size: 7.5px;
+}
+
+.pool-roster-player > b {
+  color: var(--gold);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 6.5px;
+  letter-spacing: 0.06em;
+}
+
+.waiting-pool {
+  display: flex;
+  min-height: 430px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #697487;
+  text-align: center;
+}
+
+.waiting-pool h3 {
+  margin: 14px 0 5px;
+  color: #d6dae2;
+  font-size: 16px;
+}
+
+.waiting-pool p {
+  font-size: 9.5px;
+}
+
+.pool-spotlight-overlay {
+  position: fixed;
+  z-index: 180;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 18px;
+  background: rgba(2, 4, 9, 0.72);
+  backdrop-filter: blur(8px);
+  animation: fadeIn 180ms both;
+}
+
+.pool-spotlight {
+  display: flex;
+  width: min(620px, 100%);
+  max-height: calc(100vh - 36px);
+  flex-direction: column;
+  padding: 24px;
+  border: 1px solid rgba(246, 189, 71, 0.21);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(246, 189, 71, 0.12), transparent 34%),
+    #0b111b;
+  box-shadow: -24px 0 80px rgba(0, 0, 0, 0.45);
+  animation: panelIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pool-spotlight-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pool-spotlight-head h2 {
+  margin: 8px 0 5px;
+  font-size: 31px;
+  letter-spacing: -0.055em;
+}
+
+.pool-spotlight-head p {
+  max-width: 470px;
+  color: #818c9f;
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.pool-spotlight-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 13px 0;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.pool-spotlight-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.pool-spotlight-player.current {
+  border-color: rgba(246, 189, 71, 0.38);
+  background: rgba(246, 189, 71, 0.06);
+}
+
+.pool-spotlight-player > .role-mini {
+  flex: 0 0 auto;
+}
+
+.pool-spotlight-player > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pool-spotlight-player strong {
+  overflow: hidden;
+  color: #dce1e9;
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-spotlight-player small {
+  color: #667284;
+  font-size: 7px;
+}
+
+.pool-spotlight-player > b {
+  color: var(--gold);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+}
+
 .sale-celebration {
   position: fixed;
   z-index: 200;
@@ -4706,7 +4923,7 @@ input[type="range"]::-webkit-slider-thumb {
 
   .room-tabs button {
     gap: 4px;
-    font-size: 8px;
+    font-size: 7.5px;
   }
 
   .player-card-grid {
@@ -4829,6 +5046,32 @@ input[type="range"]::-webkit-slider-thumb {
 
   .squads-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pool-roster-grid,
+  .pool-spotlight-list {
+    grid-template-columns: 1fr;
+  }
+
+  .pool-spotlight-overlay {
+    padding: 0;
+  }
+
+  .pool-spotlight {
+    width: 100%;
+    max-height: 100vh;
+    padding: 18px;
+    border-radius: 0;
+  }
+
+  .pool-view-head {
+    align-items: flex-start;
+  }
+
+  .pool-count {
+    width: 54px;
+    height: 54px;
+    font-size: 20px;
   }
 
   .feed-header {

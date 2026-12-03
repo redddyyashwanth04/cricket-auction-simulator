@@ -39,6 +39,11 @@ await page.screenshot({
 await page.getByRole("button", { name: /start the auction/i }).click();
 await page.getByText("ON THE AUCTION BLOCK").waitFor();
 await page.waitForTimeout(500);
+await page.locator(".pool-spotlight").waitFor();
+await page.screenshot({
+  path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-pool-slot.png",
+});
+await page.getByRole("button", { name: /return to auction floor/i }).click();
 await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-auction.png",
   fullPage: true,
@@ -102,6 +107,7 @@ console.log(
         "auction-pro-create.png",
         "auction-pro-lobby.png",
         "auction-pro-invite.png",
+        "auction-pro-pool-slot.png",
         "auction-pro-auction.png",
         "auction-pro-auction-bid.png",
         "auction-pro-sold.png",

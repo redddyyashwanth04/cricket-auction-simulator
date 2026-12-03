@@ -9,6 +9,7 @@ import {
   teamScore,
   type AuctionEvent,
   type AuctionStyle,
+  type CurrentPool,
   type LeagueId,
   type Player,
   type PublicRoom,
@@ -87,6 +88,7 @@ function serializeRoom(room: ServerRoom): PublicRoom {
     soldCount: room.soldCount,
     unsoldCount: room.unsoldCount,
     teams: room.teams,
+    currentPool: activePool(room),
     soldCelebration: room.soldCelebration,
     lastEvent: room.lastEvent,
     events: room.eventLog.slice(-30),
@@ -101,6 +103,34 @@ function findTeam(room: ServerRoom, clientId: string): Team | null {
 function publicPlayer(leagueId: LeagueId, playerId: string) {
   const player = getLeague(leagueId).players.find((item) => item.id === playerId);
   return player ?? null;
+}
+
+function activePool(room: ServerRoom): CurrentPool | null {
+  if (!room.currentPlayer) return null;
+  const league = getLeague(room.settings.leagueId);
+  const current = league.players.find(
+    (player) => player.id === room.currentPlayer?.id,
+  );
+  if (!current) return null;
+
+  const category = poolCategory(current);
+  const remainingIds = new Set<string>([current.id]);
+  for (const playerId of room.queue) {
+    const player = league.players.find((item) => item.id === playerId);
+    if (player && poolCategory(player) === category) {
+      remainingIds.add(player.id);
+    }
+  }
+
+  const players = league.players
+    .filter((player) => remainingIds.has(player.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    name: category,
+    total: players.length,
+    players,
+  };
 }
 
 function isForeign(leagueId: LeagueId, player: Player): boolean {
@@ -219,6 +249,7 @@ export class AuctionEngine {
       soldCount: 0,
       unsoldCount: 0,
       teams,
+      currentPool: null,
       soldCelebration: null,
       lastEvent: null,
       events: [],

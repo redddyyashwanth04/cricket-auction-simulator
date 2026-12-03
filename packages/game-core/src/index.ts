@@ -136,6 +136,12 @@ export type SoldCelebration = {
   soldAt: number;
 };
 
+export type CurrentPool = {
+  name: string;
+  total: number;
+  players: PublicPlayer[];
+};
+
 export type TeamResult = {
   teamId: string;
   teamName: string;
@@ -175,6 +181,7 @@ export type PublicRoom = {
   soldCount: number;
   unsoldCount: number;
   teams: Team[];
+  currentPool: CurrentPool | null;
   soldCelebration: SoldCelebration | null;
   lastEvent: AuctionEvent | null;
   events: AuctionEvent[];

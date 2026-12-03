@@ -14,6 +14,7 @@ import {
   Gavel,
   Hand,
   HandCoins,
+  ListTree,
   LockKeyhole,
   Pause,
   Play,
@@ -29,6 +30,7 @@ import {
   Zap,
 } from "lucide-react";
 import type {
+  CurrentPool,
   Player,
   PublicRoom,
   Team,
@@ -40,7 +42,7 @@ import { BrandMark } from "./brand-mark";
 import { PlayerPortrait } from "./player-portrait";
 import { SoldCelebration } from "./sold-celebration";
 
-type Tab = "floor" | "squads" | "feed";
+type Tab = "floor" | "pool" | "squads" | "feed";
 
 const roleShort: Record<Player["role"], string> = {
   Batter: "BAT",
@@ -132,6 +134,7 @@ export function RoomExperience({
 }) {
   const [tab, setTab] = useState<Tab>("floor");
   const [adminOpen, setAdminOpen] = useState(false);
+  const [dismissedPool, setDismissedPool] = useState<string | null>(null);
   const [settingsTimer, setSettingsTimer] = useState(room.settings.timerSeconds);
   const [settingsPurse, setSettingsPurse] = useState(room.settings.purse);
   const [settingsStyle, setSettingsStyle] = useState(room.settings.auctionStyle);
@@ -288,6 +291,12 @@ export function RoomExperience({
                   <Gavel size={15} /> Auction floor
                 </button>
                 <button
+                  className={tab === "pool" ? "active" : ""}
+                  onClick={() => setTab("pool")}
+                >
+                  <ListTree size={15} /> Pool
+                </button>
+                <button
                   className={tab === "squads" ? "active" : ""}
                   onClick={() => setTab("squads")}
                 >
@@ -312,6 +321,12 @@ export function RoomExperience({
                   onBid={onBid}
                   onPass={onPass}
                   loading={loading}
+                />
+              )}
+              {tab === "pool" && (
+                <PoolView
+                  pool={room.currentPool}
+                  currentPlayerId={room.currentPlayer?.id ?? null}
                 />
               )}
               {tab === "squads" && (
@@ -424,6 +439,16 @@ export function RoomExperience({
       {saleVisible && room.soldCelebration && (
         <SoldCelebration sale={room.soldCelebration} />
       )}
+
+      {room.status === "live" &&
+        room.currentPool &&
+        dismissedPool !== room.currentPool.name && (
+          <PoolSpotlight
+            pool={room.currentPool}
+            currentPlayerId={room.currentPlayer?.id ?? null}
+            onClose={() => setDismissedPool(room.currentPool?.name ?? null)}
+          />
+        )}
 
       {adminOpen && (
         <AdminPanel
@@ -1209,6 +1234,115 @@ function FeedView({ room }: { room: PublicRoom }) {
             </div>
           ))}
       </div>
+    </div>
+  );
+}
+
+function PoolView({
+  pool,
+  currentPlayerId,
+}: {
+  pool: CurrentPool | null;
+  currentPlayerId: string | null;
+}) {
+  if (!pool) {
+    return (
+      <div className="waiting-pool">
+        <Users size={27} />
+        <h3>The next pool is being prepared</h3>
+        <p>The alphabetized player roster will appear here when it opens.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pool-view">
+      <div className="pool-view-head">
+        <div>
+          <span className="eyebrow">CURRENT AUCTION SLOT</span>
+          <h2>{pool.name}</h2>
+          <p>
+            {pool.total} remaining players · listed alphabetically · nomination
+            order remains private.
+          </p>
+        </div>
+        <span className="pool-count">{pool.total}</span>
+      </div>
+      <div className="pool-roster-grid">
+        {pool.players.map((player) => (
+          <div
+            className={`pool-roster-player${player.id === currentPlayerId ? " current" : ""}`}
+            key={player.id}
+          >
+            <span className={`role-mini role-${roleShort[player.role]}`}>
+              {roleShort[player.role]}
+            </span>
+            <div>
+              <strong>{player.name}</strong>
+              <small>
+                {player.c} {player.role} · Base ₹{formatMoney(player.bp)} Cr
+              </small>
+            </div>
+            {player.id === currentPlayerId && <b>ON BLOCK</b>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PoolSpotlight({
+  pool,
+  currentPlayerId,
+  onClose,
+}: {
+  pool: CurrentPool;
+  currentPlayerId: string | null;
+  onClose: () => void;
+}) {
+  return (
+    <div className="pool-spotlight-overlay" onClick={onClose}>
+      <aside
+        className="pool-spotlight"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="pool-spotlight-head">
+          <div>
+            <span className="eyebrow">
+              <Sparkles size={14} />
+              NEW SLOT OPEN
+            </span>
+            <h2>{pool.name}</h2>
+            <p>
+              {pool.total} remaining players. This roster is alphabetical and
+              does not reveal who will be nominated next.
+            </p>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close pool">
+            ×
+          </button>
+        </div>
+        <div className="pool-spotlight-list">
+          {pool.players.map((player) => (
+            <div
+              className={`pool-spotlight-player${player.id === currentPlayerId ? " current" : ""}`}
+              key={player.id}
+            >
+              <span className={`role-mini role-${roleShort[player.role]}`}>
+                {roleShort[player.role]}
+              </span>
+              <div>
+                <strong>{player.name}</strong>
+                <small>{player.c} {player.role}</small>
+              </div>
+              <b>₹{formatMoney(player.bp)} Cr</b>
+            </div>
+          ))}
+        </div>
+        <button className="button button-gold full-width" onClick={onClose}>
+          Return to auction floor
+        </button>
+      </aside>
     </div>
   );
 }
