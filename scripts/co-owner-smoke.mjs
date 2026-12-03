@@ -52,6 +52,14 @@ const shared = await emit(teammate, "team:claim", {
   teamId: created.room.teams[0].id,
   name: "Teammate",
 });
+const renamed = await emit(teammate, "team:rename", {
+  code,
+  teamId: created.room.teams[0].id,
+  name: "Teammate XI",
+});
+if (renamed.room.teams[0].name !== "Teammate XI") {
+  throw new Error("A non-host team member could not rename their franchise");
+}
 
 await emit(rival, "room:join", { code, name: "Rival" });
 await emit(rival, "team:claim", {
@@ -109,6 +117,7 @@ console.log(
   JSON.stringify(
     {
       sharedFranchiseCapacity: 2,
+      nonHostCanRenameTeam: true,
       duplicateBidBlocked: blockedTeammateBid,
       bidReopenedAfterRival: true,
       soloFranchiseSecondManagerBlocked: soloSeatBlocked,

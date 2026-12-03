@@ -76,6 +76,7 @@ function serializeRoom(room: ServerRoom): PublicRoom {
     createdAt: room.createdAt,
     startedAt: room.startedAt,
     completedAt: room.completedAt,
+    cancelledAt: room.cancelledAt,
     currentPlayer: room.currentPlayer,
     currentBid: room.currentBid,
     leaderTeamId: room.leaderTeamId,
@@ -276,6 +277,7 @@ export class AuctionEngine {
       createdAt: now,
       startedAt: null,
       completedAt: null,
+      cancelledAt: null,
       currentPlayer: null,
       currentBid: 0,
       leaderTeamId: null,
@@ -357,6 +359,35 @@ export class AuctionEngine {
     displayName = "Manager",
   ) {
     this.claimTeamByCode(room, clientId, teamId, displayName);
+    this.emit(room);
+  }
+
+  renameTeam(
+    room: ServerRoom,
+    clientId: string,
+    teamId: string,
+    requestedName: string,
+  ) {
+    if (room.status === "completed") {
+      throw new Error("The auction has already ended.");
+    }
+    const team = room.teams.find((item) => item.id === teamId);
+    if (!team) throw new Error("Team not found.");
+    if (!team.members.includes(clientId)) {
+      throw new Error("Only a manager occupying this team can rename it.");
+    }
+    const name = requestedName.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (name.length < 2) {
+      throw new Error("Team name must contain at least two characters.");
+    }
+    team.name = name;
+    const event = makeEvent(
+      "team-renamed",
+      `${team.memberNames[clientId] ?? "A manager"} renamed the franchise to ${name}`,
+      "success",
+    );
+    room.eventLog.push(event);
+    room.lastEvent = event;
     this.emit(room);
   }
 
@@ -611,6 +642,30 @@ export class AuctionEngine {
       this.finishLivePlayer(room);
     }
     this.finishAuction(room);
+  }
+
+  cancelAuction(room: ServerRoom, clientId: string) {
+    this.requireAdmin(room, clientId);
+    if (room.status === "cancelled") return;
+    this.clearTimers(room);
+    room.status = "cancelled";
+    room.cancelledAt = Date.now();
+    room.currentPlayer = null;
+    room.endsAt = null;
+    room.paused = false;
+    room.result = null;
+    room.soldCelebration = null;
+    room.leaderTeamId = null;
+    room.activeTeamIds = [];
+    room.droppedTeamIds = [];
+    const event = makeEvent(
+      "room-cancelled",
+      "Auction room force-closed by the administrator. No results declared.",
+      "danger",
+    );
+    room.eventLog.push(event);
+    room.lastEvent = event;
+    this.emit(room);
   }
 
   private requireAdmin(room: ServerRoom, clientId: string) {

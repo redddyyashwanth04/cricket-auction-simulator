@@ -83,6 +83,16 @@ await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-squads.png",
   fullPage: true,
 });
+await page.getByRole("button", { name: /^Admin/i }).click();
+page.once("dialog", (dialog) => dialog.accept());
+await page
+  .getByRole("button", { name: /force close room without results/i })
+  .click();
+await page.getByText("No results were declared.").waitFor();
+await page.screenshot({
+  path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-cancelled.png",
+  fullPage: true,
+});
 
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
@@ -110,6 +120,7 @@ console.log(
         "auction-pro-auction-bid.png",
         "auction-pro-sold.png",
         "auction-pro-squads.png",
+        "auction-pro-cancelled.png",
         "auction-pro-mobile2.png",
       ],
     },

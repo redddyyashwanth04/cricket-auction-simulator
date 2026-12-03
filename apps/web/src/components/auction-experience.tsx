@@ -171,6 +171,24 @@ export function AuctionExperience({
     showToast("Your team is ready.", "success");
   }
 
+  async function renameTeam(teamId: string, name: string) {
+    if (!room) return false;
+    try {
+      const result = await emitWithAck<RoomView>("team:rename", {
+        code: room.code,
+        teamId,
+        name,
+      });
+      setRoom(result.room);
+      setViewer(result.viewer);
+      showToast("Team name updated.", "success");
+      return true;
+    } catch (error) {
+      showToast((error as Error).message, "error");
+      return false;
+    }
+  }
+
   async function roomAction(event: string, successMessage?: string) {
     if (!room) return;
     const result = await perform(
@@ -251,6 +269,7 @@ export function AuctionExperience({
           loading={loading}
           onLeave={leaveRoom}
           onClaimTeam={claimTeam}
+          onRenameTeam={renameTeam}
           onStart={() => roomAction("auction:start", "The auction is live.")}
           onBid={() => roomAction("auction:bid")}
           onPass={() => roomAction("auction:pass")}
@@ -262,6 +281,9 @@ export function AuctionExperience({
           }
           onEnd={() =>
             roomAction("admin:end", "The auction is complete.")
+          }
+          onCancel={() =>
+            roomAction("admin:cancel", "Room closed without declaring results.")
           }
           onUpdateSettings={updateSettings}
         />

@@ -201,6 +201,29 @@ io.on("connection", (socket) => {
   );
 
   socket.on(
+    "team:rename",
+    (
+      input: { code: string; teamId: string; name: string },
+      ack: Ack<{ room: PublicRoom; viewer: ViewerState }>,
+    ) => {
+      try {
+        const room = engine.getRoomByCode(input.code);
+        if (!room) throw new Error("Room not found.");
+        engine.renameTeam(room, clientId, input.teamId, input.name);
+        ack({
+          ok: true,
+          data: {
+            room: engine.snapshot(room),
+            viewer: engine.viewer(room, clientId),
+          },
+        });
+      } catch (error) {
+        ack({ ok: false, error: (error as Error).message });
+      }
+    },
+  );
+
+  socket.on(
     "auction:start",
     (input: { code: string }, ack: Ack<{ room: PublicRoom }>) => {
       try {
@@ -292,6 +315,20 @@ io.on("connection", (socket) => {
         const room = engine.getRoomByCode(input.code);
         if (!room) throw new Error("Room not found.");
         engine.endAuction(room, clientId);
+        ack({ ok: true, data: { room: engine.snapshot(room) } });
+      } catch (error) {
+        ack({ ok: false, error: (error as Error).message });
+      }
+    },
+  );
+
+  socket.on(
+    "admin:cancel",
+    (input: { code: string }, ack: Ack<{ room: PublicRoom }>) => {
+      try {
+        const room = engine.getRoomByCode(input.code);
+        if (!room) throw new Error("Room not found.");
+        engine.cancelAuction(room, clientId);
         ack({ ok: true, data: { room: engine.snapshot(room) } });
       } catch (error) {
         ack({ ok: false, error: (error as Error).message });

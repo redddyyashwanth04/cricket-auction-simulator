@@ -133,11 +133,13 @@ export function RoomExperience({
   loading,
   onLeave,
   onClaimTeam,
+  onRenameTeam,
   onStart,
   onBid,
   onPass,
   onPause,
   onEnd,
+  onCancel,
   onUpdateSettings,
 }: {
   room: PublicRoom;
@@ -149,11 +151,13 @@ export function RoomExperience({
   loading: boolean;
   onLeave: () => void;
   onClaimTeam: (teamId: string) => Promise<void>;
+  onRenameTeam: (teamId: string, name: string) => Promise<boolean>;
   onStart: () => Promise<void>;
   onBid: () => Promise<void>;
   onPass: () => Promise<void>;
   onPause: () => Promise<void>;
   onEnd: () => Promise<void>;
+  onCancel: () => Promise<void>;
   onUpdateSettings: (settings: {
     timerSeconds?: number;
     purse?: number;
@@ -216,7 +220,9 @@ export function RoomExperience({
                 ? room.paused
                   ? "AUCTION PAUSED"
                   : "AUCTION LIVE"
-                : "FINAL RESULT"}
+                : room.status === "completed"
+                  ? "FINAL RESULT"
+                  : "ROOM CLOSED"}
           </span>
         </div>
         <div className="room-user-actions">
@@ -224,7 +230,9 @@ export function RoomExperience({
             <Radio size={12} />
             {connected ? "LIVE" : "RECONNECTING"}
           </span>
-          {viewer.isAdmin && room.status !== "completed" && (
+          {viewer.isAdmin &&
+            room.status !== "completed" &&
+            room.status !== "cancelled" && (
             <button
               className="icon-text-button admin-button"
               onClick={() => {
@@ -253,10 +261,13 @@ export function RoomExperience({
           managerName={managerName}
           loading={loading}
           onClaimTeam={onClaimTeam}
+          onRenameTeam={onRenameTeam}
           onStart={onStart}
         />
       ) : room.status === "completed" && room.result ? (
         <Results room={room} results={room.result} league={league} myTeam={myTeam} />
+      ) : room.status === "cancelled" ? (
+        <CancelledRoom room={room} onLeave={onLeave} />
       ) : (
         <div className="auction-page">
           <section className="auction-topline">
@@ -498,6 +509,10 @@ export function RoomExperience({
             await onEnd();
             setAdminOpen(false);
           }}
+          onCancel={async () => {
+            await onCancel();
+            setAdminOpen(false);
+          }}
           onApply={async () => {
             await onUpdateSettings({
               timerSeconds: settingsTimer,
@@ -519,6 +534,7 @@ function Lobby({
   managerName,
   loading,
   onClaimTeam,
+  onRenameTeam,
   onStart,
 }: {
   room: PublicRoom;
@@ -528,10 +544,14 @@ function Lobby({
   managerName: string;
   loading: boolean;
   onClaimTeam: (teamId: string) => Promise<void>;
+  onRenameTeam: (teamId: string, name: string) => Promise<boolean>;
   onStart: () => Promise<void>;
 }) {
   const [lobbyTab, setLobbyTab] = useState<"teams" | "invite">("teams");
   const [copied, setCopied] = useState<string | null>(null);
+  const [renamingTeam, setRenamingTeam] = useState<string | null>(null);
+  const [teamNameDraft, setTeamNameDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
   const inviteUrl =
     typeof window === "undefined"
       ? ""
@@ -679,6 +699,52 @@ function Lobby({
                       ))}
                     </div>
                   )}
+                  {isMine &&
+                    (renamingTeam === team.id ? (
+                      <div className="team-rename-editor">
+                        <input
+                          className="inp"
+                          value={teamNameDraft}
+                          maxLength={40}
+                          onChange={(event) =>
+                            setTeamNameDraft(event.target.value)
+                          }
+                          aria-label="New team name"
+                        />
+                        <button
+                          className="button button-gold btn-sm"
+                          disabled={renaming || teamNameDraft.trim().length < 2}
+                          onClick={async () => {
+                            setRenaming(true);
+                            const updated = await onRenameTeam(
+                              team.id,
+                              teamNameDraft,
+                            );
+                            setRenaming(false);
+                            if (updated) setRenamingTeam(null);
+                          }}
+                        >
+                          Save name
+                        </button>
+                        <button
+                          className="button button-card btn-sm"
+                          disabled={renaming}
+                          onClick={() => setRenamingTeam(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="team-rename-button"
+                        onClick={() => {
+                          setTeamNameDraft(team.name);
+                          setRenamingTeam(team.id);
+                        }}
+                      >
+                        ✎ Rename your team
+                      </button>
+                    ))}
                   {joinable ? (
                     <button
                       className="button button-card"
@@ -1450,6 +1516,38 @@ function PoolSpotlight({
   );
 }
 
+function CancelledRoom({
+  room,
+  onLeave,
+}: {
+  room: PublicRoom;
+  onLeave: () => void;
+}) {
+  return (
+    <div className="cancelled-page">
+      <div className="cancelled-card">
+        <div className="cancelled-icon">
+          <StopCircle size={42} />
+        </div>
+        <span className="eyebrow">AUCTION ROOM CLOSED</span>
+        <h1>No results were declared.</h1>
+        <p>
+          The administrator force-closed room <strong>{room.code}</strong>.
+          Bidding has stopped and hidden scores will not be revealed.
+        </p>
+        <div className="cancelled-details">
+          <span>{room.soldCount} players sold</span>
+          <span>{room.unsoldCount} players unsold</span>
+          <span>{room.teams.length} franchises</span>
+        </div>
+        <button className="button button-gold button-lg" onClick={onLeave}>
+          Return to main lobby
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Results({
   room,
   results,
@@ -1615,6 +1713,7 @@ function AdminPanel({
   onClose,
   onPause,
   onEnd,
+  onCancel,
   onApply,
 }: {
   room: PublicRoom;
@@ -1628,6 +1727,7 @@ function AdminPanel({
   onClose: () => void;
   onPause: () => Promise<void>;
   onEnd: () => Promise<void>;
+  onCancel: () => Promise<void>;
   onApply: () => Promise<void>;
 }) {
   const [working, setWorking] = useState(false);
@@ -1752,6 +1852,25 @@ function AdminPanel({
             <small>
               Available after every squad satisfies the 18-player rule.
             </small>
+          </span>
+        </button>
+        <button
+          className="admin-action-row danger force-close-action"
+          disabled={working || loading}
+          onClick={() => {
+            if (
+              window.confirm(
+                "Force-close this room without declaring a winner or revealing results? This cannot be undone.",
+              )
+            ) {
+              void run(onCancel);
+            }
+          }}
+        >
+          <StopCircle size={18} />
+          <span>
+            <strong>Force close room without results</strong>
+            <small>Close immediately. No winner or scores will be declared.</small>
           </span>
         </button>
       </aside>

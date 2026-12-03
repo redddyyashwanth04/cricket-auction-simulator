@@ -1668,6 +1668,16 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--blue);
 }
 
+.status-cancelled {
+  color: #ff9ba1;
+  border-color: rgba(255, 107, 116, 0.23);
+  background: rgba(255, 107, 116, 0.06);
+}
+
+.status-cancelled i {
+  background: var(--red);
+}
+
 .room-user-actions {
   display: flex;
   align-items: center;
@@ -1901,6 +1911,43 @@ input[type="range"]::-webkit-slider-thumb {
   background: rgba(255, 255, 255, 0.025);
   font-size: 11.5px;
   font-weight: 650;
+}
+
+.team-rename-button {
+  width: 100%;
+  min-height: 32px;
+  margin: -2px 0 9px;
+  border: 1px solid rgba(246, 189, 71, 0.2);
+  border-radius: 8px;
+  color: var(--gold);
+  background: rgba(246, 189, 71, 0.055);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.team-rename-button:hover {
+  border-color: rgba(246, 189, 71, 0.48);
+  background: rgba(246, 189, 71, 0.1);
+}
+
+.team-rename-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  margin: -2px 0 9px;
+}
+
+.team-rename-editor .inp {
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.team-rename-editor .button {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 10px;
 }
 
 .lobby-team-card .button {
@@ -4087,6 +4134,76 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 50px 0 70px;
 }
 
+.cancelled-page {
+  display: grid;
+  min-height: calc(100vh - 68px);
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(255, 107, 116, 0.09), transparent 34%),
+    #05070d;
+}
+
+.cancelled-card {
+  display: flex;
+  width: min(570px, 100%);
+  align-items: center;
+  flex-direction: column;
+  padding: 48px 30px;
+  border: 1px solid rgba(255, 107, 116, 0.22);
+  border-radius: 22px;
+  background: rgba(12, 17, 28, 0.88);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+.cancelled-icon {
+  display: grid;
+  width: 82px;
+  height: 82px;
+  margin-bottom: 20px;
+  place-items: center;
+  border: 1px solid rgba(255, 107, 116, 0.3);
+  border-radius: 50%;
+  color: var(--red);
+  background: rgba(255, 107, 116, 0.07);
+}
+
+.cancelled-card h1 {
+  margin: 11px 0 8px;
+  font-size: clamp(36px, 6vw, 58px);
+  letter-spacing: -0.055em;
+}
+
+.cancelled-card > p {
+  max-width: 450px;
+  color: #8c96a8;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cancelled-details {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 21px 0 25px;
+}
+
+.cancelled-details span {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #8791a3;
+  font-size: 11px;
+}
+
+.force-close-action {
+  margin-top: 4px;
+  border-color: rgba(255, 107, 116, 0.34);
+  background: rgba(255, 107, 116, 0.07);
+}
+
 .results-hero {
   display: flex;
   position: relative;
@@ -4821,6 +4938,14 @@ input[type="range"]::-webkit-slider-thumb {
 
   .lobby-team-grid {
     grid-template-columns: 1fr;
+  }
+
+  .team-rename-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .team-rename-editor .inp {
+    grid-column: 1 / -1;
   }
 
   .lobby-invite-layout {

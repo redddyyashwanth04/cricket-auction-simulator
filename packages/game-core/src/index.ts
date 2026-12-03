@@ -62,7 +62,7 @@ export type League = {
 };
 
 export type AuctionStyle = "duel" | "open";
-export type AuctionStatus = "lobby" | "live" | "completed";
+export type AuctionStatus = "lobby" | "live" | "completed" | "cancelled";
 
 export type TeamSettings = {
   name: string;
@@ -113,12 +113,14 @@ export type AuctionEvent = {
   type:
     | "room-created"
     | "member-joined"
+    | "team-renamed"
     | "auction-started"
     | "bid"
     | "player-sold"
     | "player-unsold"
     | "player-nominated"
     | "admin-action"
+    | "room-cancelled"
     | "auction-finished";
   message: string;
   createdAt: number;
@@ -172,6 +174,7 @@ export type PublicRoom = {
   createdAt: number;
   startedAt: number | null;
   completedAt: number | null;
+  cancelledAt: number | null;
   currentPlayer: PublicPlayer | null;
   currentBid: number;
   leaderTeamId: string | null;

@@ -98,6 +98,13 @@ try {
 if (!prematureEndBlocked) {
   throw new Error("Administrator ended the auction before minimum squads were built");
 }
+const cancelled = await emit(admin, "admin:cancel", { code });
+if (
+  cancelled.room.status !== "cancelled" ||
+  cancelled.room.result !== null
+) {
+  throw new Error("Force-close did not end the room without results");
+}
 
 console.log(
   JSON.stringify(
@@ -107,6 +114,7 @@ console.log(
       selectedFranchise: created.room.teams[0].franchiseId,
       currentBid: counterBid.room.currentBid,
       prematureEndBlocked,
+      forceClosedWithoutResults: true,
       secretScoringLeaked: false,
     },
     null,
