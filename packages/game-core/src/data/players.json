@@ -6047,7 +6047,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -9006,7 +9006,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -11547,7 +11547,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -14297,7 +14297,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -16806,7 +16806,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -19315,7 +19315,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -21817,7 +21817,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
@@ -23948,7 +23948,7 @@
         "minSquad": 18,
         "maxSquad": 25,
         "maxForeign": 8,
-        "minUncapped": 0
+        "minUncapped": 1
       },
       "players": [
         {
