@@ -115,16 +115,25 @@ Copy the Render service URL. It will be needed by Vercel.
 1. Sign in at [Vercel](https://vercel.com).
 2. Choose **Add New → Project**.
 3. Import the same GitHub repository.
-4. Leave the project root at the repository root.
-5. Vercel will use `vercel.json`.
-6. Add this environment variable:
+4. Open **Project Settings → General**.
+5. Set **Root Directory** to:
+
+```text
+apps/web
+```
+
+6. Enable **Include source files outside of the Root Directory in the Build Step**
+   if Vercel shows that option.
+7. Vercel will use `apps/web/vercel.json`. The install command runs from the
+   monorepo root so the shared `@auction/game-core` workspace is available.
+8. Add this environment variable:
 
 ```text
 NEXT_PUBLIC_REALTIME_URL=https://YOUR-SERVICE.onrender.com
 ```
 
-7. Select all environments when Vercel asks.
-8. Deploy the project.
+9. Select all environments when Vercel asks.
+10. Deploy the project.
 
 The `NEXT_PUBLIC_REALTIME_URL` value is compiled into the browser application,
 so changing it requires a new Vercel deployment.
