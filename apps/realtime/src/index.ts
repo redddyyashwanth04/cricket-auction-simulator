@@ -36,8 +36,6 @@ app.get("/", async () => ({
   health: "/health",
 }));
 
-app.head("/", async (_request, reply) => reply.code(200).send());
-
 const engine = new AuctionEngine();
 const repository = createRoomRepository(dataFile);
 
