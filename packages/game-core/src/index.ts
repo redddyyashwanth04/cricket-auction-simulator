@@ -239,7 +239,9 @@ export function getPlayer(leagueId: LeagueId, playerId: string): Player {
 }
 
 export function nextBidIncrement(price: number): number {
-  return price < 5 ? 0.25 : 0.5;
+  if (price < 1) return 0.1;
+  if (price < 15) return 0.25;
+  return 0.5;
 }
 
 export function nextBid(room: Pick<PublicRoom, "currentBid" | "leaderTeamId">): number {

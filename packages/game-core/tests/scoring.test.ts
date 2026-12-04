@@ -32,11 +32,13 @@ describe("hidden scoring", () => {
 });
 
 describe("bid increments", () => {
-  it("raises bids by 25 lakhs up to 5 Cr and 50 lakhs above 5 Cr", () => {
-    expect(nextBidIncrement(0.3)).toBe(0.25);
-    expect(nextBidIncrement(4.9)).toBe(0.25);
-    expect(nextBidIncrement(5)).toBe(0.5);
-    expect(nextBidIncrement(12)).toBe(0.5);
+  it("uses 10, 25, and 50 lakh slabs at the correct boundaries", () => {
+    expect(nextBidIncrement(0.3)).toBe(0.1);
+    expect(nextBidIncrement(0.9)).toBe(0.1);
+    expect(nextBidIncrement(1)).toBe(0.25);
+    expect(nextBidIncrement(14.9)).toBe(0.25);
+    expect(nextBidIncrement(15)).toBe(0.5);
+    expect(nextBidIncrement(25)).toBe(0.5);
   });
 });
 

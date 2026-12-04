@@ -62,11 +62,14 @@ await emit(admin, "auction:start", { code });
 await new Promise((resolve) => setTimeout(resolve, 100));
 const bid = await emit(admin, "auction:bid", { code });
 if (!bid.room.currentPlayer) throw new Error("Player was not nominated");
-const expectedCounterBid = Math.round((bid.room.currentBid + 0.25) * 100) / 100;
+const bidIncrement =
+  bid.room.currentBid < 1 ? 0.1 : bid.room.currentBid < 15 ? 0.25 : 0.5;
+const expectedCounterBid =
+  Math.round((bid.room.currentBid + bidIncrement) * 100) / 100;
 const counterBid = await emit(rival, "auction:bid", { code });
 if (counterBid.room.currentBid !== expectedCounterBid) {
   throw new Error(
-    `Expected a 25-lakh increment from ${bid.room.currentBid} to ${expectedCounterBid}, received ${counterBid.room.currentBid}`,
+    `Expected the configured increment from ${bid.room.currentBid} to ${expectedCounterBid}, received ${counterBid.room.currentBid}`,
   );
 }
 const serialized = JSON.stringify(counterBid);

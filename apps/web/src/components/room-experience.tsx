@@ -82,7 +82,8 @@ function formatMoney(value: number) {
 
 function nextBidValue(room: PublicRoom) {
   if (!room.leaderTeamId) return room.currentBid;
-  const increment = room.currentBid < 5 ? 0.25 : 0.5;
+  const increment =
+    room.currentBid < 1 ? 0.1 : room.currentBid < 15 ? 0.25 : 0.5;
   return Math.round((room.currentBid + increment) * 100) / 100;
 }
 
@@ -1161,10 +1162,13 @@ function AuctionFloor({
             </button>
           </div>
           <div className="bid-increment-rule">
-            <span>UP TO ₹5 CR</span>
+            <span>BELOW ₹1 CR</span>
+            <strong>+₹0.10 CR</strong>
+            <i />
+            <span>₹1–15 CR</span>
             <strong>+₹0.25 CR</strong>
             <i />
-            <span>ABOVE ₹5 CR</span>
+            <span>₹15 CR+</span>
             <strong>+₹0.50 CR</strong>
           </div>
         </div>
