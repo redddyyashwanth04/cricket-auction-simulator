@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -15,13 +15,16 @@ import {
   Hand,
   HandCoins,
   ListTree,
+  LoaderCircle as Loader,
   LockKeyhole,
   Pause,
   Play,
   Radio,
+  Search,
   Share2,
   ShieldCheck,
   Sparkles,
+  Star,
   StopCircle,
   Timer,
   Trophy,
@@ -368,8 +371,9 @@ export function RoomExperience({
                 />
               )}
               {tab === "pool" && (
-                <PoolView
-                  pool={room.currentPool}
+                <PoolExplorer
+                  room={room}
+                  league={league}
                   currentPlayerId={room.currentPlayer?.id ?? null}
                 />
               )}
@@ -1411,55 +1415,261 @@ function FeedView({ room }: { room: PublicRoom }) {
   );
 }
 
-function PoolView({
-  pool,
+type PoolDirectoryPlayer = {
+  id: string;
+  name: string;
+  role: Player["role"];
+  country: string;
+  capped: boolean;
+  tier: Player["tier"];
+  basePrice: number;
+  estimatedValue: number;
+  stats: string[];
+};
+
+type PoolDirectory = {
+  league: string;
+  pools: Array<{
+    name: string;
+    players: PoolDirectoryPlayer[];
+  }>;
+};
+
+const ALL_POOLS = "All categories";
+
+function PoolExplorer({
+  room,
+  league,
   currentPlayerId,
 }: {
-  pool: CurrentPool | null;
+  room: PublicRoom;
+  league: LeagueSummary;
   currentPlayerId: string | null;
 }) {
-  if (!pool) {
+  const [directory, setDirectory] = useState<PoolDirectory | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedPool, setSelectedPool] = useState(
+    room.currentPool?.name ?? ALL_POOLS,
+  );
+  const [query, setQuery] = useState("");
+  const [targetsOnly, setTargetsOnly] = useState(false);
+  const [targets, setTargets] = useState<string[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/pools?league=${encodeURIComponent(league.id)}`, {
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load the player pools.");
+        return response.json() as Promise<PoolDirectory>;
+      })
+      .then((data) => {
+        setDirectory(data);
+        setLoading(false);
+      })
+      .catch((error) => {
+        if ((error as Error).name !== "AbortError") setLoading(false);
+      });
+    return () => controller.abort();
+  }, [league.id]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        setTargets(
+          JSON.parse(localStorage.getItem("auctionTargetPlayers") || "[]"),
+        );
+      } catch {
+        setTargets([]);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function toggleTarget(playerId: string) {
+    setTargets((current) => {
+      const next = current.includes(playerId)
+        ? current.filter((id) => id !== playerId)
+        : [...current, playerId];
+      localStorage.setItem("auctionTargetPlayers", JSON.stringify(next));
+      return next;
+    });
+  }
+
+  const soldByPlayer = useMemo(
+    () =>
+      new Map(
+        room.teams.flatMap((team) =>
+          team.squad.map((player) => [
+            player.id,
+            {
+              teamName: team.name,
+              retained: player.source === "retention",
+            },
+          ]),
+        ),
+      ),
+    [room.teams],
+  );
+
+  const visiblePools = useMemo(() => {
+    if (!directory) return [];
+    const normalizedQuery = query.trim().toLowerCase();
+    return directory.pools
+      .filter(
+        (pool) => selectedPool === ALL_POOLS || pool.name === selectedPool,
+      )
+      .map((pool) => ({
+        ...pool,
+        players: pool.players.filter((player) => {
+          if (targetsOnly && !targets.includes(player.id)) return false;
+          if (
+            normalizedQuery &&
+            !`${player.name} ${player.role} ${player.capped ? "capped" : "uncapped"}`
+              .toLowerCase()
+              .includes(normalizedQuery)
+          ) {
+            return false;
+          }
+          return true;
+        }),
+      }))
+      .filter((pool) => pool.players.length > 0 || selectedPool !== ALL_POOLS);
+  }, [directory, query, selectedPool, targets, targetsOnly]);
+
+  if (loading) {
     return (
       <div className="waiting-pool">
-        <Users size={27} />
-        <h3>The next pool is being prepared</h3>
-        <p>The alphabetized player roster will appear here when it opens.</p>
+        <Loader size={27} />
+        <h3>Loading strategic pool data</h3>
+        <p>Building the category rosters without revealing nomination order.</p>
       </div>
     );
   }
 
   return (
-    <div className="pool-view">
-      <div className="pool-view-head">
+    <div className="pool-view pool-explorer">
+      <div className="pool-explorer-head">
         <div>
-          <span className="eyebrow">CURRENT AUCTION SLOT</span>
-          <h2>{pool.name}</h2>
+          <span className="eyebrow">AUCTION INTELLIGENCE</span>
+          <h2>Explore every player pool</h2>
           <p>
-            {pool.total} remaining players · listed alphabetically · nomination
-            order remains private.
+            Category rosters are alphabetical. Auction nomination order remains
+            private.
           </p>
         </div>
-        <span className="pool-count">{pool.total}</span>
-      </div>
-      <div className="pool-roster-grid">
-        {pool.players.map((player) => (
-          <div
-            className={`pool-roster-player${player.id === currentPlayerId ? " current" : ""}`}
-            key={player.id}
+        <div className="pool-explorer-tools">
+          <label>
+            <Search size={15} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search player or role"
+            />
+          </label>
+          <button
+            className={`target-filter${targetsOnly ? " active" : ""}`}
+            onClick={() => setTargetsOnly((current) => !current)}
           >
-            <span className={`role-mini role-${roleShort[player.role]}`}>
-              {roleShort[player.role]}
-            </span>
-            <div>
-              <strong>{player.name}</strong>
-              <small>
-                {player.c} {player.role} · Base ₹{formatMoney(player.bp)} Cr
-              </small>
-            </div>
-            {player.id === currentPlayerId && <b>ON BLOCK</b>}
-          </div>
+            <Star size={15} fill={targetsOnly ? "currentColor" : "none"} />
+            Targets {targets.length}
+          </button>
+        </div>
+      </div>
+
+      <div className="pool-subtabs">
+        <button
+          className={selectedPool === ALL_POOLS ? "active" : ""}
+          onClick={() => setSelectedPool(ALL_POOLS)}
+        >
+          All categories
+        </button>
+        {directory?.pools.map((pool) => (
+          <button
+            key={pool.name}
+            className={selectedPool === pool.name ? "active" : ""}
+            onClick={() => setSelectedPool(pool.name)}
+          >
+            {pool.name}
+            <span>{pool.players.length}</span>
+          </button>
         ))}
       </div>
+
+      <div className="pool-directory">
+        {visiblePools.map((pool) => (
+          <section className="pool-directory-section" key={pool.name}>
+            <div className="pool-directory-heading">
+              <div>
+                <h3>{pool.name}</h3>
+                <span>
+                  {
+                    pool.players.filter((player) => !soldByPlayer.has(player.id))
+                      .length
+                  }{" "}
+                  available
+                </span>
+              </div>
+              <b>{pool.players.length} players</b>
+            </div>
+            <div className="pool-roster-grid">
+              {pool.players.map((player) => {
+                const sold = soldByPlayer.get(player.id);
+                const isCurrent = player.id === currentPlayerId;
+                const isTarget = targets.includes(player.id);
+                return (
+                  <div
+                    className={`pool-roster-player${isCurrent ? " current" : ""}${sold ? " unavailable" : ""}`}
+                    key={player.id}
+                  >
+                    <span
+                      className={`role-mini role-${roleShort[player.role]}`}
+                    >
+                      {roleShort[player.role]}
+                    </span>
+                    <div>
+                      <strong>{player.name}</strong>
+                      <small>
+                        {player.country} {player.role} · Base ₹
+                        {formatMoney(player.basePrice)} Cr · Est ₹
+                        {formatMoney(player.estimatedValue)} Cr
+                      </small>
+                      {isCurrent && <em>ON THE BLOCK</em>}
+                      {sold && (
+                        <em>
+                          {sold.retained ? "RETAINED" : "SOLD"} · {sold.teamName}
+                        </em>
+                      )}
+                    </div>
+                    <button
+                      className={`target-player-btn${isTarget ? " active" : ""}`}
+                      onClick={() => toggleTarget(player.id)}
+                      aria-label={
+                        isTarget
+                          ? `Remove ${player.name} from targets`
+                          : `Add ${player.name} to targets`
+                      }
+                    >
+                      <Star
+                        size={16}
+                        fill={isTarget ? "currentColor" : "none"}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+      {!visiblePools.length && (
+        <div className="waiting-pool">
+          <Star size={27} />
+          <h3>No matching players</h3>
+          <p>Change the search or include players outside your target list.</p>
+        </div>
+      )}
     </div>
   );
 }

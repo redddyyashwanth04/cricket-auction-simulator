@@ -50,6 +50,16 @@ await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-pool-slot.png",
 });
 await page.getByRole("button", { name: /return to auction floor/i }).click();
+await page.getByRole("button", { name: /^Pool/i }).click();
+await page.getByText("Explore every player pool").waitFor();
+await page.getByRole("button", { name: /^Batsman - 1\b/i }).click();
+await page.locator(".pool-roster-player").first().waitFor();
+await page.locator(".target-player-btn").first().click();
+await page.screenshot({
+  path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-pool-explorer.png",
+  fullPage: true,
+});
+await page.getByRole("button", { name: /^Auction floor/i }).click();
 await page.screenshot({
   path: "C:\\Users\\yashw\\AppData\\Local\\Temp\\auction-pro-auction.png",
   fullPage: true,
@@ -116,6 +126,7 @@ console.log(
         "auction-pro-lobby.png",
         "auction-pro-invite.png",
         "auction-pro-pool-slot.png",
+        "auction-pro-pool-explorer.png",
         "auction-pro-auction.png",
         "auction-pro-auction-bid.png",
         "auction-pro-sold.png",
