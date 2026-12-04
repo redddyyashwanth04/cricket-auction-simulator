@@ -14,6 +14,7 @@ import {
   Gavel,
   Hand,
   HandCoins,
+  Heart,
   ListTree,
   LoaderCircle as Loader,
   LockKeyhole,
@@ -207,6 +208,21 @@ export function RoomExperience({
       <header className="room-topbar">
         <div className="room-brand">
           <BrandMark compact />
+          <div className="creator-support">
+            <span className="creator-copy">
+              CREATED BY <strong>YASHWANTH</strong>
+            </span>
+            <a
+              className="creator-support-link"
+              href="https://razorpay.me/@marideyashwanthreddy"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Support Yashwanth on Razorpay"
+            >
+              <Heart size={14} fill="currentColor" />
+              <span>Support</span>
+            </a>
+          </div>
         </div>
         <div className="room-identity">
           <span className="league-label">

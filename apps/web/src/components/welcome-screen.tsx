@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   BadgeIndianRupee,
+  Heart,
   Radio,
   ShieldCheck,
   Sparkles,
@@ -171,6 +172,20 @@ export function WelcomeScreen({
           ))}
         </div>
       </section>
+
+      <footer className="landing-footer">
+        <span>
+          Created by <strong>Yashwanth</strong>
+        </span>
+        <a
+          href="https://razorpay.me/@marideyashwanthreddy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Heart size={15} fill="currentColor" />
+          Support the creator
+        </a>
+      </footer>
     </main>
   );
 }
