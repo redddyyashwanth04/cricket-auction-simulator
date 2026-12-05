@@ -14,7 +14,6 @@ import {
   Gavel,
   Hand,
   HandCoins,
-  Heart,
   ListTree,
   LoaderCircle as Loader,
   LockKeyhole,
@@ -44,6 +43,7 @@ import type {
 } from "@auction/game-core";
 import type { LeagueSummary } from "@/lib/types";
 import { BrandMark } from "./brand-mark";
+import { CreatorSupport } from "./creator-support";
 import { PlayerPortrait } from "./player-portrait";
 import { SoldCelebration as SoldCelebrationOverlay } from "./sold-celebration";
 
@@ -208,21 +208,6 @@ export function RoomExperience({
       <header className="room-topbar">
         <div className="room-brand">
           <BrandMark compact />
-          <div className="creator-support">
-            <span className="creator-copy">
-              CREATED BY <strong>YASHWANTH</strong>
-            </span>
-            <a
-              className="creator-support-link"
-              href="https://razorpay.me/@marideyashwanthreddy"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Support Yashwanth on Razorpay"
-            >
-              <Heart size={14} fill="currentColor" />
-              <span>Support</span>
-            </a>
-          </div>
         </div>
         <div className="room-identity">
           <span className="league-label">
@@ -271,6 +256,10 @@ export function RoomExperience({
           </button>
         </div>
       </header>
+
+      {(room.status === "lobby" || room.status === "live") && (
+        <CreatorSupport variant="room" />
+      )}
 
       {room.status === "lobby" ? (
         <Lobby
@@ -1830,6 +1819,8 @@ function Results({
           {myTeam && <span>Your table: {myTeam.name}</span>}
         </div>
       </section>
+
+      <CreatorSupport variant="result" />
 
       <section className="leaderboard-results">
         <div className="result-section-head">

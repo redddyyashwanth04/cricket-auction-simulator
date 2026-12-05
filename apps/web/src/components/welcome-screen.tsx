@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LeagueSummary } from "@/lib/types";
 import { BrandMark } from "./brand-mark";
+import { CreatorSupport } from "./creator-support";
 
 export function WelcomeScreen({
   leagues,
@@ -42,6 +43,16 @@ export function WelcomeScreen({
             <Radio size={13} />
             {connected ? "LIVE SERVER" : "CONNECTING"}
           </span>
+          <a
+            className="nav-creator"
+            href="https://razorpay.me/@marideyashwanthreddy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>Y</span>
+            <strong>Back Yashwanth</strong>
+            <Heart size={15} fill="currentColor" />
+          </a>
           <button className="nav-ghost" onClick={onJoin}>
             Join room
           </button>
@@ -138,6 +149,8 @@ export function WelcomeScreen({
         </div>
       </section>
 
+      <CreatorSupport variant="home" />
+
       <section className="landing-stats">
         <div>
           <strong>{leagues.length}</strong>
@@ -175,7 +188,7 @@ export function WelcomeScreen({
 
       <footer className="landing-footer">
         <span>
-          Created by <strong>Yashwanth</strong>
+          An independent cricket auction project by <strong>Yashwanth</strong>
         </span>
         <a
           href="https://razorpay.me/@marideyashwanthreddy"
@@ -183,7 +196,7 @@ export function WelcomeScreen({
           rel="noopener noreferrer"
         >
           <Heart size={15} fill="currentColor" />
-          Support the creator
+          Back the creator
         </a>
       </footer>
     </main>
