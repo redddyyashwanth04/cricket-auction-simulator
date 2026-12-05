@@ -4,10 +4,13 @@ This project has two online parts:
 
 1. The Next.js website, deployed on Vercel.
 2. The Socket.IO auction server, deployed on Render.
-3. Room data and hidden scores, stored in a free Supabase PostgreSQL database.
 
-All three have free tiers, but free-tier limits and sleeping policies can change.
+Both have free tiers, but free-tier limits and sleeping policies can change.
 Check each provider's current limits before inviting a large group.
+
+The realtime server keeps active rooms in memory. There is no database,
+Supabase project, or persistence service to configure. A Render restart or
+sleep clears active rooms, so players should finish each auction in one sitting.
 
 ## 1. Put the project on GitHub
 
@@ -37,58 +40,35 @@ git push -u origin main
 
 Replace `YOUR_USERNAME` with your GitHub username.
 
-## 2. Create the free database
+## 2. Deploy the realtime server on Render
 
-1. Sign in at [Supabase](https://supabase.com).
-2. Create a new project.
-3. Choose the region closest to your players. Singapore is reasonable for India.
-4. Save the database password securely.
-5. Open **SQL Editor**.
-6. Copy the contents of
-   `apps/realtime/migrations/001_auction_rooms.sql` and run it.
-7. Open **Project Settings → Database**.
-8. Find the **Session Pooler** connection string.
-9. Copy the complete PostgreSQL URL. It should resemble:
-
-```text
-postgresql://postgres.PROJECT:YOUR_PASSWORD@HOST:5432/postgres?sslmode=require
-```
-
-This value is the production `DATABASE_URL`. Never place it in a
-`NEXT_PUBLIC_` environment variable.
-
-10. In **Database → Settings → SSL Configuration**, download
-    `prod-ca-2021.crt`.
-11. Save it as:
-
-```text
-apps/realtime/certs/prod-ca-2021.crt
-```
-
-12. Commit and push the certificate. It is a public CA certificate and does not
-    contain your database password.
-
-The backend verifies Supabase's certificate chain and hostname. It deliberately
-refuses to disable TLS certificate validation.
-
-## 3. Deploy the realtime server on Render
-
-1. Sign in at [Render](https://render.com).
-2. Choose **New → Blueprint**.
+1. Sign in to the new Render account.
+2. Choose **New → Web Service**.
 3. Connect the GitHub repository.
-4. Render will read `render.yaml`.
-5. Apply the Blueprint.
-6. When prompted, enter:
+4. Use these settings:
 
 ```text
-WEB_ORIGIN=http://localhost:3000
-DATABASE_URL=the Supabase Session Pooler URL
+Name: cricket-auction-simulator
+Language: Node
+Branch: main
+Root Directory: leave empty
+Build Command: npm install
+Start Command: npm run start -w @auction/realtime
+Health Check Path: /health
+Instance Type: Free
 ```
 
-`WEB_ORIGIN` is temporary. It will be changed to the Vercel address after the
-frontend is deployed.
+5. Add these environment variables:
 
-Wait for the service to become live. Open:
+```text
+NODE_VERSION=22.15.0
+WEB_ORIGIN=https://cricket-auction-simulator-chi.vercel.app
+```
+
+Do not add `DATABASE_URL`, Supabase, or any database credential.
+
+6. Select **Deploy Web Service** and wait until the log says the service is
+   live. Open:
 
 ```text
 https://YOUR-SERVICE.onrender.com/health
@@ -100,17 +80,14 @@ It should return JSON containing:
 {
   "ok": true,
   "service": "auction-realtime",
-  "persistence": "postgres",
-  "database": "connected"
+  "persistence": "memory",
+  "database": "not-required"
 }
 ```
 
-If this endpoint returns HTTP 503, the service is running but PostgreSQL is not
-reachable. Check `DATABASE_URL` and the downloaded CA certificate.
-
 Copy the Render service URL. It will be needed by Vercel.
 
-## 4. Deploy the website on Vercel
+## 3. Deploy the website on Vercel
 
 1. Sign in at [Vercel](https://vercel.com).
 2. Choose **Add New → Project**.
@@ -138,7 +115,7 @@ NEXT_PUBLIC_REALTIME_URL=https://YOUR-SERVICE.onrender.com
 The `NEXT_PUBLIC_REALTIME_URL` value is compiled into the browser application,
 so changing it requires a new Vercel deployment.
 
-## 5. Allow the Vercel website through WebSocket CORS
+## 4. Allow the Vercel website through WebSocket CORS
 
 After Vercel gives you a production address such as:
 
@@ -161,7 +138,7 @@ WEB_ORIGIN=https://cricket-auction-pro.vercel.app
 Save and redeploy the Render service so the new value takes effect. Do not add a
 trailing slash.
 
-## 6. Test the live deployment
+## 5. Test the live deployment
 
 Use two browsers or one normal and one incognito window:
 
@@ -178,7 +155,8 @@ Use two browsers or one normal and one incognito window:
 11. Refresh the website and verify that the room remains available.
 
 The deployed `/health` endpoint must return HTTP 200 with
-`"database":"connected"` before the game is shared with players.
+`"persistence":"memory"` and `"database":"not-required"` before the game is
+shared with players.
 
 ## Free-tier limitations
 
@@ -187,10 +165,9 @@ The deployed `/health` endpoint must return HTTP 200 with
   30–60 seconds while the server wakes.
 - A free uptime-monitor request to `/health` every five minutes may reduce
   sleeping, but Render's current policies still apply.
-- Supabase free projects may pause after prolonged inactivity and have database
-  and storage quotas.
-- Free server filesystems are temporary. PostgreSQL persistence is required;
-  do not depend on Render's local JSON room file.
+- Active rooms are lost when Render restarts, redeploys, crashes, or sleeps.
+- A room pauses after every participant disconnects for 12 seconds and resumes
+  when a participant rejoins during the same server process lifetime.
 
 For a public competitive launch, a small paid realtime instance is preferable
 because it avoids cold starts.

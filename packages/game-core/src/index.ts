@@ -218,6 +218,7 @@ export type ServerRoom = PublicRoom & {
   timer: ReturnType<typeof setTimeout> | null;
   narrativeTimer: ReturnType<typeof setTimeout> | null;
   botTimers: Array<ReturnType<typeof setTimeout>>;
+  idlePaused: boolean;
 };
 
 export const auctionCatalog = catalog as {

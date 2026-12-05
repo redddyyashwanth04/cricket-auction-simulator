@@ -8,8 +8,7 @@ points. Squad scores stay server-side until the administrator ends the auction.
 
 - Next.js 16, React 19, TypeScript, and Tailwind CSS
 - Fastify and Socket.IO for realtime room events
-- PostgreSQL and Drizzle ORM for production persistence
-- JSON file persistence as a local-development fallback
+- Single-process in-memory rooms with no external database
 - Local CDN-style player portraits with initials fallback
 
 ## Run locally
@@ -23,18 +22,15 @@ Open `http://localhost:3000`.
 
 The web app runs on port `3000`; the realtime server runs on port `4001`.
 
-## Database
+## Room lifetime
 
-Copy `.env.example` to `.env` and set `DATABASE_URL` to use PostgreSQL. Apply
-the SQL migration in `apps/realtime/migrations/001_auction_rooms.sql`, or run:
+Auction rooms and hidden scores live in the realtime server's memory. No
+database or account is required. When the last participant disconnects, an
+active room pauses after 12 seconds and resumes when someone rejoins.
 
-```bash
-npm run db:migrate
-```
-
-Without `DATABASE_URL`, rooms persist to
-`apps/realtime/data/rooms.json` so local development does not require a
-database service.
+A Render restart, redeploy, crash, or free-instance sleep clears all active
+rooms. This is intentional: players use a room to invite friends, complete one
+auction, view the result, and then close it.
 
 ## Hidden scoring
 
@@ -58,6 +54,7 @@ npm run build
 node scripts/smoke-auction.mjs
 node scripts/bot-timing-smoke.mjs
 node scripts/co-owner-smoke.mjs
+node scripts/sale-broadcast-smoke.mjs
 node scripts/ui-smoke.mjs
 ```
 

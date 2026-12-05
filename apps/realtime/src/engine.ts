@@ -308,6 +308,7 @@ export class AuctionEngine {
       timer: null,
       narrativeTimer: null,
       botTimers: [],
+      idlePaused: false,
     };
 
     const created = makeEvent(
@@ -568,6 +569,37 @@ export class AuctionEngine {
     room.eventLog.push(event);
     room.lastEvent = event;
     this.emit(room);
+  }
+
+  pauseForIdle(room: ServerRoom) {
+    if (
+      room.status !== "live" ||
+      room.paused ||
+      room.idlePaused
+    ) {
+      return;
+    }
+    this.clearTimers(room);
+    room.paused = true;
+    room.idlePaused = true;
+    room.endsAt = null;
+  }
+
+  resumeFromIdle(room: ServerRoom) {
+    if (!room.idlePaused) return;
+    room.idlePaused = false;
+    room.paused = false;
+    if (room.status !== "live") return;
+
+    if (room.currentPlayer) {
+      room.endsAt = Date.now() + room.settings.timerSeconds * 1000;
+      this.scheduleAuctionTimer(room);
+      this.scheduleBotWave(room);
+      this.emit(room);
+      return;
+    }
+
+    this.nominateNext(room);
   }
 
   updateSettings(
@@ -1044,6 +1076,7 @@ export class AuctionEngine {
         timer: null,
         narrativeTimer: null,
         botTimers: [],
+        idlePaused: false,
       };
       refreshTeamBudgetLimits(restored);
       this.rooms.set(restored.id, restored);

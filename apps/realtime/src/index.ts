@@ -1,5 +1,3 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
 import type {
   AuctionStyle,
@@ -14,12 +12,9 @@ import { Server } from "socket.io";
 import { AuctionEngine } from "./engine.js";
 import { createRoomRepository } from "./storage.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataFile =
-  process.env.AUCTION_DATA_FILE ??
-  path.join(__dirname, "..", "data", "rooms.json");
 const port = Number(process.env.PORT ?? 4001);
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+const idlePauseDelayMs = 12_000;
 
 type Ack<T> = (result: { ok: true; data: T } | { ok: false; error: string }) => void;
 
@@ -37,52 +32,17 @@ app.get("/", async () => ({
 }));
 
 const engine = new AuctionEngine();
-const repository = createRoomRepository(dataFile);
+const repository = createRoomRepository();
 
-app.get("/health", async (_request, reply) => {
-  try {
-    await repository.healthCheck();
-    return {
-      ok: true,
-      service: "auction-realtime",
-      persistence: repository.mode,
-      database: repository.mode === "postgres" ? "connected" : "local",
-      timestamp: Date.now(),
-    };
-  } catch (error) {
-    app.log.error({ error }, "Database health check failed");
-    return reply.code(503).send({
-      ok: false,
-      service: "auction-realtime",
-      persistence: repository.mode,
-      database: "unavailable",
-      timestamp: Date.now(),
-    });
-  }
-});
-
-async function loadRooms() {
-  try {
-    engine.restore(await repository.loadAll());
-  } catch (error) {
-    app.log.warn({ error }, "Could not load persisted auction rooms");
-  }
-}
-
-let persistenceQueue = Promise.resolve();
-await loadRooms();
-engine.subscribe((room) => {
-  const {
-    timer: _timer,
-    narrativeTimer: _narrativeTimer,
-    botTimers: _botTimers,
-    ...stored
-  } = room;
-  persistenceQueue = persistenceQueue
-    .then(() => repository.save(stored))
-    .catch((error) => {
-      app.log.error({ error }, "Could not persist auction room");
-    });
+app.get("/health", async () => {
+  await repository.healthCheck();
+  return {
+    ok: true,
+    service: "auction-realtime",
+    persistence: repository.mode,
+    database: "not-required",
+    timestamp: Date.now(),
+  };
 });
 
 const io = new Server(app.server, {
@@ -127,10 +87,50 @@ function emitRoom(room: ServerRoom) {
 }
 
 const saleAnnouncements = new Map<string, number>();
+const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
 engine.subscribe(emitRoom);
+
+async function pauseRoomIfEmpty(code: string) {
+  const sockets = await io.in(roomChannel(code)).fetchSockets();
+  if (sockets.length > 0) return;
+  const room = engine.getRoomByCode(code);
+  if (room) engine.pauseForIdle(room);
+}
+
+function scheduleIdlePause(code: string) {
+  const normalizedCode = code.toUpperCase();
+  const currentTimer = idleTimers.get(normalizedCode);
+  if (currentTimer) clearTimeout(currentTimer);
+  idleTimers.set(
+    normalizedCode,
+    setTimeout(() => {
+      idleTimers.delete(normalizedCode);
+      void pauseRoomIfEmpty(normalizedCode);
+    }, idlePauseDelayMs),
+  );
+}
+
+function activateRoom(code: string): ServerRoom | null {
+  const normalizedCode = code.toUpperCase();
+  const currentTimer = idleTimers.get(normalizedCode);
+  if (currentTimer) clearTimeout(currentTimer);
+  idleTimers.delete(normalizedCode);
+
+  const room = engine.getRoomByCode(normalizedCode);
+  if (room) engine.resumeFromIdle(room);
+  return room;
+}
 
 io.on("connection", (socket) => {
   const clientId = getClientId(socket.handshake.auth);
+  const joinedRoomCodes = new Set<string>();
+
+  async function joinRoomChannel(code: string) {
+    const normalizedCode = code.toUpperCase();
+    activateRoom(normalizedCode);
+    await socket.join(roomChannel(normalizedCode));
+    joinedRoomCodes.add(normalizedCode);
+  }
 
   socket.on(
     "room:create",
@@ -151,7 +151,7 @@ io.on("connection", (socket) => {
           franchiseId: input.franchiseId,
           settings: input.settings,
         });
-        void socket.join(roomChannel(result.room.code));
+        void joinRoomChannel(result.room.code);
         ack({ ok: true, data: result });
       } catch (error) {
         ack({ ok: false, error: (error as Error).message });
@@ -172,7 +172,7 @@ io.on("connection", (socket) => {
           input.name,
           input.teamId,
         );
-        void socket.join(roomChannel(result.room.code));
+        void joinRoomChannel(result.room.code);
         ack({ ok: true, data: result });
       } catch (error) {
         ack({ ok: false, error: (error as Error).message });
@@ -268,7 +268,11 @@ io.on("connection", (socket) => {
   socket.on(
     "room:leave",
     (input: { code: string }) => {
-      void socket.leave(roomChannel(input.code));
+      const normalizedCode = input.code.toUpperCase();
+      joinedRoomCodes.delete(normalizedCode);
+      void Promise.resolve(
+        socket.leave(roomChannel(normalizedCode)),
+      ).then(() => pauseRoomIfEmpty(normalizedCode));
     },
   );
 
@@ -347,18 +351,22 @@ io.on("connection", (socket) => {
         ack({ ok: false, error: "Room not found." });
         return;
       }
-      void socket.join(roomChannel(room.code));
+      void joinRoomChannel(room.code);
       ack({
         ok: true,
         data: { room: engine.snapshot(room), viewer: engine.viewer(room, clientId) },
       });
     },
   );
+
+  socket.on("disconnect", () => {
+    for (const code of joinedRoomCodes) scheduleIdlePause(code);
+  });
 });
 
 await app.listen({ port, host: "0.0.0.0" });
 app.log.info(
-  `Realtime auction server listening on :${port} with ${repository.mode} persistence`,
+  `Realtime auction server listening on :${port} with in-memory rooms`,
 );
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

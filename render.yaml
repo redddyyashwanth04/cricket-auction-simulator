@@ -11,5 +11,3 @@ services:
         value: 22.15.0
       - key: WEB_ORIGIN
         sync: false
-      - key: DATABASE_URL
-        sync: false
